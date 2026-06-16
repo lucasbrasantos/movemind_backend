@@ -1,16 +1,111 @@
-﻿namespace MoveMind.API
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using MoveMind.API.Util;
+using MoveMind.DAO.Data;
+using MoveMind.DAO.Entities.Identity;
+using MoveMind.DAO.IRepository;
+using MoveMind.DAO.IService;
+using MoveMind.DAO.Models.API;
+using MoveMind.DAO.Repository;
+using MoveMind.DAO.Service;
+using System.Text;
+
+namespace MoveMind.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+            var config = builder.Configuration;
+            var env = builder.Environment;
+            var connectionString = config.GetConnectionString(env.EnvironmentName);
 
-            builder.Services.AddControllers();
+            builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
+            builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
+
+            var jwtOptions = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+            var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
+
+            builder.Services.AddControllersWithViews();
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo { Title = "MoveMind API", Version = "v1" });
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header
+                });
+                options.AddSecurityRequirement(new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecurityScheme
+                        {
+                            Reference = new OpenApiReference
+                            {
+                                Type = ReferenceType.SecurityScheme,
+                                Id = "Bearer"
+                            }
+                        },
+                        Array.Empty<string>()
+                    }
+                });
+            });
+
+            builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlServer(connectionString));
+
+            builder.Services
+                .AddIdentity<ApplicationUser, IdentityRole>(options =>
+                {
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireLowercase = true;
+                    options.Password.RequireUppercase = true;
+                    options.Password.RequireNonAlphanumeric = true;
+                    options.User.RequireUniqueEmail = true;
+                })
+                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddDefaultTokenProviders();
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidateLifetime = true,
+                        ValidIssuer = jwtOptions.Issuer,
+                        ValidAudience = jwtOptions.Audience,
+                        IssuerSigningKey = signingKey,
+                        ClockSkew = TimeSpan.FromMinutes(2)
+                    };
+                });
+
+            builder.Services.AddAuthorization();
+            builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+            builder.Services.AddScoped(typeof(IService<>), typeof(Service<>));
+            builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 
             var app = builder.Build();
+
+            await ApplyMigrationsAsync(app.Services);
+            await IdentitySeeder.SeedAsync(app.Services);
 
             if (app.Environment.IsDevelopment())
             {
@@ -19,9 +114,20 @@
             }
 
             app.UseHttpsRedirection();
+            app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
+            app.MapControllerRoute(name: "areaRoute", pattern: "{area:exists}/{controller}/{action}/{id?}");
+            app.MapControllerRoute(name: "default", pattern: "{controller=Server}/{action=Index}/{id?}");
             app.Run();
+        }
+
+        private static async Task ApplyMigrationsAsync(IServiceProvider serviceProvider)
+        {
+            using var scope = serviceProvider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            await context.Database.MigrateAsync();
         }
     }
 }
