@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MoveMind.API.Middleware;
 using MoveMind.API.Util;
 using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Identity;
@@ -11,6 +12,9 @@ using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Repository;
 using MoveMind.DAO.Service;
+using Serilog;
+using Serilog.Events;
+using Serilog.Sinks.MSSqlServer;
 using System.Text;
 
 namespace MoveMind.API
@@ -22,7 +26,23 @@ namespace MoveMind.API
             var builder = WebApplication.CreateBuilder(args);
             var config = builder.Configuration;
             var env = builder.Environment;
-            var connectionString = config.GetConnectionString(env.EnvironmentName);
+            var connectionString = config.GetConnectionString(env.EnvironmentName)
+                ?? throw new InvalidOperationException($"Connection string '{env.EnvironmentName}' nao configurada.");
+
+            builder.Host.UseSerilog((context, services, loggerConfiguration) =>
+            {
+                loggerConfiguration
+                    .MinimumLevel.Information()
+                    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+                    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+                    .Enrich.FromLogContext()
+                    .WriteTo.Console()
+                    .WriteTo.MSSqlServer(connectionString, new MSSqlServerSinkOptions
+                    {
+                        TableName = "Log",
+                        AutoCreateSqlTable = false
+                    });
+            });
 
             builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
             builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
@@ -30,7 +50,7 @@ namespace MoveMind.API
             var jwtOptions = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
             var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
 
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
@@ -113,12 +133,12 @@ namespace MoveMind.API
                 app.UseSwaggerUI();
             }
 
+            app.UseMiddleware<ExceptionHandlingMiddleware>();
+            app.UseSerilogRequestLogging();
             app.UseHttpsRedirection();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
-            app.MapControllerRoute(name: "areaRoute", pattern: "{area:exists}/{controller}/{action}/{id?}");
-            app.MapControllerRoute(name: "default", pattern: "{controller=Server}/{action=Index}/{id?}");
             app.Run();
         }
 

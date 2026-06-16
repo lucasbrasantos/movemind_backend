@@ -6,7 +6,9 @@ using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
+using MoveMind.Util.Responses;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 
@@ -30,11 +32,11 @@ namespace MoveMind.DAO.Service
             _jwtOptions = jwtOptions;
         }
 
-        public async Task<AuthResponseDTO> RegistrarAsync(RegisterRequestDTO request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AuthResponseDTO>> RegistrarAsync(RegisterRequestDTO request, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(request.Email)) throw new InvalidOperationException("Email e obrigatorio.");
-            if (string.IsNullOrWhiteSpace(request.Senha)) throw new InvalidOperationException("Senha e obrigatoria.");
-            if (string.IsNullOrWhiteSpace(request.NomeCompleto)) throw new InvalidOperationException("Nome completo e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.Fail("Email e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.Fail("Senha e obrigatoria.");
+            if (string.IsNullOrWhiteSpace(request.NomeCompleto)) return ServiceResult<AuthResponseDTO>.Fail("Nome completo e obrigatorio.");
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -49,7 +51,7 @@ namespace MoveMind.DAO.Service
 
             if (!identityResult.Succeeded)
             {
-                throw new InvalidOperationException(string.Join(" ", identityResult.Errors.Select(e => e.Description)));
+                return ServiceResult<AuthResponseDTO>.Fail(string.Join(" ", identityResult.Errors.Select(e => e.Description)));
             }
 
             var usuario = new Usuario
@@ -66,29 +68,37 @@ namespace MoveMind.DAO.Service
             _context.Usuarios.Add(usuario);
             await _context.SaveChangesAsync(cancellationToken);
 
-            await _userManager.AddToRoleAsync(applicationUser, UsuarioRole);
+            var roleResult = await _userManager.AddToRoleAsync(applicationUser, UsuarioRole);
+
+            if (!roleResult.Succeeded)
+            {
+                return ServiceResult<AuthResponseDTO>.Fail(string.Join(" ", roleResult.Errors.Select(e => e.Description)));
+            }
 
             await transaction.CommitAsync(cancellationToken);
 
             applicationUser.Usuario = usuario;
 
-            return await GerarRespostaAsync(applicationUser, usuario, cancellationToken);
+            return ServiceResult<AuthResponseDTO>.Ok(await GerarRespostaAsync(applicationUser, usuario, cancellationToken), "Usuario registrado com sucesso.", 201);
         }
 
-        public async Task<AuthResponseDTO> LoginAsync(LoginRequestDTO request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AuthResponseDTO>> LoginAsync(LoginRequestDTO request, CancellationToken cancellationToken = default)
         {
+            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.Fail("Email e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.Fail("Senha e obrigatoria.");
+
             var applicationUser = await _userManager.FindByEmailAsync(request.Email.Trim());
 
             if (applicationUser is null)
             {
-                throw new InvalidOperationException("Credenciais invalidas.");
+                return ServiceResult<AuthResponseDTO>.Fail("Credenciais invalidas.", 401);
             }
 
             var senhaValida = await _userManager.CheckPasswordAsync(applicationUser, request.Senha);
 
             if (!senhaValida)
             {
-                throw new InvalidOperationException("Credenciais invalidas.");
+                return ServiceResult<AuthResponseDTO>.Fail("Credenciais invalidas.", 401);
             }
 
             var usuario = await _context.Usuarios
@@ -97,13 +107,13 @@ namespace MoveMind.DAO.Service
 
             if (usuario is null)
             {
-                throw new InvalidOperationException("Perfil de usuario nao encontrado.");
+                return ServiceResult<AuthResponseDTO>.Fail("Perfil de usuario nao encontrado.", 404);
             }
 
             usuario.UltimoAcessoEm = DateTime.UtcNow;
             await _context.SaveChangesAsync(cancellationToken);
 
-            return await GerarRespostaAsync(applicationUser, usuario, cancellationToken);
+            return ServiceResult<AuthResponseDTO>.Ok(await GerarRespostaAsync(applicationUser, usuario, cancellationToken));
         }
 
         private async Task<AuthResponseDTO> GerarRespostaAsync(ApplicationUser applicationUser, Usuario usuario, CancellationToken cancellationToken)

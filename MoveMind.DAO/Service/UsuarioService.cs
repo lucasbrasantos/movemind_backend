@@ -3,6 +3,7 @@ using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
+using MoveMind.Util.Responses;
 
 namespace MoveMind.DAO.Service
 {
@@ -15,34 +16,40 @@ namespace MoveMind.DAO.Service
             _context = context;
         }
 
-        public async Task<UsuarioResponseDTO?> ObterPorIdAsync(int id, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<UsuarioResponseDTO>> ObterPorIdAsync(int id, CancellationToken cancellationToken = default)
         {
             var usuario = await _context.Usuarios
                 .Include(e => e.AspNetUser)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
-            return usuario is null ? null : Map(usuario);
+            return usuario is null
+                ? ServiceResult<UsuarioResponseDTO>.Fail("Usuario nao encontrado.", 404)
+                : ServiceResult<UsuarioResponseDTO>.Ok(Map(usuario));
         }
 
-        public async Task<UsuarioResponseDTO?> ObterPorAspNetUserIdAsync(string aspNetUserId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<UsuarioResponseDTO>> ObterPorAspNetUserIdAsync(string aspNetUserId, CancellationToken cancellationToken = default)
         {
             var usuario = await _context.Usuarios
                 .Include(e => e.AspNetUser)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.AspNetUserId == aspNetUserId, cancellationToken);
 
-            return usuario is null ? null : Map(usuario);
+            return usuario is null
+                ? ServiceResult<UsuarioResponseDTO>.Fail("Perfil de usuario nao encontrado.", 404)
+                : ServiceResult<UsuarioResponseDTO>.Ok(Map(usuario));
         }
 
-        public async Task<UsuarioResponseDTO[]> ListarAsync(CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<UsuarioResponseDTO[]>> ListarAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Usuarios
+            var usuarios = await _context.Usuarios
                 .Include(e => e.AspNetUser)
                 .AsNoTracking()
                 .OrderBy(e => e.NomeCompleto)
                 .Select(e => Map(e))
                 .ToArrayAsync(cancellationToken);
+
+            return ServiceResult<UsuarioResponseDTO[]>.Ok(usuarios);
         }
 
         public static UsuarioResponseDTO Map(Usuario usuario)

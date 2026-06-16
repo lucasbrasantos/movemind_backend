@@ -5,6 +5,7 @@ using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.Entities.Nutricao;
 using MoveMind.DAO.Entities.Registros;
 using MoveMind.DAO.Entities.Saude;
+using MoveMind.DAO.Entities.Sistema;
 using MoveMind.Util.Enums;
 
 namespace MoveMind.DAO.Data
@@ -43,6 +44,7 @@ namespace MoveMind.DAO.Data
         public DbSet<RegistroRefeicaoItem> RegistrosRefeicaoItem => Set<RegistroRefeicaoItem>();
         public DbSet<RegistroRefeicaoItemNutriente> RegistrosRefeicaoItemNutriente => Set<RegistroRefeicaoItemNutriente>();
         public DbSet<AnaliseImagemRefeicao> AnalisesImagemRefeicao => Set<AnaliseImagemRefeicao>();
+        public DbSet<Log> Logs => Set<Log>();
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -67,8 +69,24 @@ namespace MoveMind.DAO.Data
             ConfigureSaude(modelBuilder);
             ConfigureRegistros(modelBuilder);
             ConfigureNutricao(modelBuilder);
+            ConfigureSistema(modelBuilder);
 
             OnModelCreatingPartial(modelBuilder);
+        }
+
+        private static void ConfigureSistema(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Log>(entity =>
+            {
+                entity.ToTable("Log");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Message).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.MessageTemplate).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.Level).HasMaxLength(128);
+                entity.Property(e => e.TimeStamp).HasColumnType("datetime");
+                entity.Property(e => e.Exception).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.Properties).HasColumnType("xml");
+            });
         }
 
         private static void ConfigureIdentity(ModelBuilder modelBuilder)
