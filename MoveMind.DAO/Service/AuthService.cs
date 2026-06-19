@@ -34,9 +34,9 @@ namespace MoveMind.DAO.Service
 
         public async Task<ServiceResult<AuthResponseDTO>> RegistrarAsync(RegisterRequestDTO request, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.Fail("Email e obrigatorio.");
-            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.Fail("Senha e obrigatoria.");
-            if (string.IsNullOrWhiteSpace(request.NomeCompleto)) return ServiceResult<AuthResponseDTO>.Fail("Nome completo e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.ValidationError("Email e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.ValidationError("Senha e obrigatoria.");
+            if (string.IsNullOrWhiteSpace(request.NomeCompleto)) return ServiceResult<AuthResponseDTO>.ValidationError("Nome completo e obrigatorio.");
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ namespace MoveMind.DAO.Service
 
             if (!identityResult.Succeeded)
             {
-                return ServiceResult<AuthResponseDTO>.Fail(string.Join(" ", identityResult.Errors.Select(e => e.Description)));
+                return ServiceResult<AuthResponseDTO>.ValidationError(string.Join(" ", identityResult.Errors.Select(e => e.Description)));
             }
 
             var usuario = new Usuario
@@ -72,33 +72,33 @@ namespace MoveMind.DAO.Service
 
             if (!roleResult.Succeeded)
             {
-                return ServiceResult<AuthResponseDTO>.Fail(string.Join(" ", roleResult.Errors.Select(e => e.Description)));
+                return ServiceResult<AuthResponseDTO>.ValidationError(string.Join(" ", roleResult.Errors.Select(e => e.Description)));
             }
 
             await transaction.CommitAsync(cancellationToken);
 
             applicationUser.Usuario = usuario;
 
-            return ServiceResult<AuthResponseDTO>.Ok(await GerarRespostaAsync(applicationUser, usuario, cancellationToken), "Usuario registrado com sucesso.", 201);
+            return ServiceResult<AuthResponseDTO>.Created(await GerarRespostaAsync(applicationUser, usuario, cancellationToken), "Usuario registrado com sucesso.");
         }
 
         public async Task<ServiceResult<AuthResponseDTO>> LoginAsync(LoginRequestDTO request, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.Fail("Email e obrigatorio.");
-            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.Fail("Senha e obrigatoria.");
+            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.ValidationError("Email e obrigatorio.");
+            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.ValidationError("Senha e obrigatoria.");
 
             var applicationUser = await _userManager.FindByEmailAsync(request.Email.Trim());
 
             if (applicationUser is null)
             {
-                return ServiceResult<AuthResponseDTO>.Fail("Credenciais invalidas.", 401);
+                return ServiceResult<AuthResponseDTO>.Unauthorized("Credenciais invalidas.");
             }
 
             var senhaValida = await _userManager.CheckPasswordAsync(applicationUser, request.Senha);
 
             if (!senhaValida)
             {
-                return ServiceResult<AuthResponseDTO>.Fail("Credenciais invalidas.", 401);
+                return ServiceResult<AuthResponseDTO>.Unauthorized("Credenciais invalidas.");
             }
 
             var usuario = await _context.Usuarios
@@ -107,7 +107,7 @@ namespace MoveMind.DAO.Service
 
             if (usuario is null)
             {
-                return ServiceResult<AuthResponseDTO>.Fail("Perfil de usuario nao encontrado.", 404);
+                return ServiceResult<AuthResponseDTO>.NotFound("Perfil de usuario nao encontrado.");
             }
 
             usuario.UltimoAcessoEm = DateTime.UtcNow;

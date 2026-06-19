@@ -8,12 +8,12 @@ namespace MoveMind.API.Extensions
     {
         public static IActionResult CreateResponse(this ControllerBase controller, ServiceResult result)
         {
-            return controller.StatusCode(result.StatusCode, CreateResponseObject(result));
+            return controller.StatusCode(GetHttpStatusCode(result), CreateResponseObject(result));
         }
 
         public static IActionResult CreateResponse<T>(this ControllerBase controller, ServiceResult<T> result)
         {
-            return controller.StatusCode(result.StatusCode, CreateResponseObject(result));
+            return controller.StatusCode(GetHttpStatusCode(result), CreateResponseObject(result));
         }
 
         public static ResponseObject<object> CreateResponseObject(ServiceResult result)
@@ -54,6 +54,29 @@ namespace MoveMind.API.Extensions
         public static string? GetUserEmail(this ControllerBase controller)
         {
             return controller.User.FindFirst(ClaimTypes.Email)?.Value;
+        }
+
+        private static int GetHttpStatusCode(ServiceResult result)
+        {
+            if (result.StatusCode.HasValue)
+            {
+                return result.StatusCode.Value;
+            }
+
+            return result.Type switch
+            {
+                ServiceResultType.Success => StatusCodes.Status200OK,
+                ServiceResultType.Created => StatusCodes.Status201Created,
+                ServiceResultType.NoContent => StatusCodes.Status204NoContent,
+                ServiceResultType.ValidationError => StatusCodes.Status400BadRequest,
+                ServiceResultType.Unauthorized => StatusCodes.Status401Unauthorized,
+                ServiceResultType.Forbidden => StatusCodes.Status403Forbidden,
+                ServiceResultType.NotFound => StatusCodes.Status404NotFound,
+                ServiceResultType.Conflict => StatusCodes.Status409Conflict,
+                ServiceResultType.Warning => StatusCodes.Status200OK,
+                ServiceResultType.Error => StatusCodes.Status500InternalServerError,
+                _ => result.Success ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest
+            };
         }
     }
 }

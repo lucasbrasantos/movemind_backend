@@ -24,7 +24,7 @@ namespace MoveMind.DAO.Service
                 .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
             return usuario is null
-                ? ServiceResult<UsuarioResponseDTO>.Fail("Usuario nao encontrado.", 404)
+                ? ServiceResult<UsuarioResponseDTO>.NotFound("Usuario nao encontrado.")
                 : ServiceResult<UsuarioResponseDTO>.Ok(Map(usuario));
         }
 
@@ -36,7 +36,7 @@ namespace MoveMind.DAO.Service
                 .FirstOrDefaultAsync(e => e.AspNetUserId == aspNetUserId, cancellationToken);
 
             return usuario is null
-                ? ServiceResult<UsuarioResponseDTO>.Fail("Perfil de usuario nao encontrado.", 404)
+                ? ServiceResult<UsuarioResponseDTO>.NotFound("Perfil de usuario nao encontrado.")
                 : ServiceResult<UsuarioResponseDTO>.Ok(Map(usuario));
         }
 

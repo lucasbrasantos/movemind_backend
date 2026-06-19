@@ -27,7 +27,7 @@ namespace MoveMind.API.Areas.API.V1.Conta
 
             if (string.IsNullOrWhiteSpace(aspNetUserId))
             {
-                return this.CreateResponse(ServiceResult<UsuarioResponseDTO>.Fail("Sessao invalida.", 401));
+                return this.CreateResponse(ServiceResult<UsuarioResponseDTO>.Unauthorized("Sessao invalida."));
             }
 
             var response = await _usuarioService.ObterPorAspNetUserIdAsync(aspNetUserId, cancellationToken);
