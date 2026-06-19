@@ -121,6 +121,8 @@ namespace MoveMind.API
             builder.Services.AddScoped(typeof(IService<>), typeof(Service<>));
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+            builder.Services.AddScoped<IPerfilSaudeService, PerfilSaudeService>();
+            builder.Services.AddScoped<IMetaHabitoService, MetaHabitoService>();
 
             var app = builder.Build();
 

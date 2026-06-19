@@ -9,7 +9,7 @@ namespace MoveMind.API.Areas.API.V1.Sistema
     [Route("api/v1/server")]
     public class ServerController : ControllerBase
     {
-        [HttpGet("status")]
+        [HttpGet]
         public IActionResult Status()
         {
             var response = new

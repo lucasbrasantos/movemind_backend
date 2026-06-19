@@ -20,7 +20,7 @@ namespace MoveMind.API.Areas.API.V1.Auth
             _authService = authService;
         }
 
-        [HttpPost("registrar")]
+        [HttpPost("register")]
         [AllowAnonymous]
         public async Task<IActionResult> Registrar([FromBody] RegisterRequestDTO request, CancellationToken cancellationToken)
         {
@@ -36,7 +36,7 @@ namespace MoveMind.API.Areas.API.V1.Auth
             return this.CreateResponse(response);
         }
 
-        [HttpGet("sessao")]
+        [HttpGet("session")]
         [Authorize]
         public IActionResult Sessao()
         {
