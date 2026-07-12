@@ -8,6 +8,8 @@ using MoveMind.DAO.Entities.Saude;
 using MoveMind.DAO.Entities.Sistema;
 using MoveMind.Util.Enums;
 
+#pragma warning disable CS0618 // Mantem o mapeamento legado de check constraints sem alterar o schema nesta sprint.
+
 namespace MoveMind.DAO.Data
 {
     public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
@@ -499,3 +501,5 @@ namespace MoveMind.DAO.Data
         partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
     }
 }
+
+#pragma warning restore CS0618
