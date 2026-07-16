@@ -136,10 +136,10 @@ namespace MoveMind.API
                 app.UseSwagger();
                 app.UseSwaggerUI();
             }
+            else app.UseHttpsRedirection();
 
             app.UseMiddleware<ExceptionHandlingMiddleware>();
             app.UseSerilogRequestLogging();
-            app.UseHttpsRedirection();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
