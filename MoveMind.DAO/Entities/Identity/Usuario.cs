@@ -19,6 +19,7 @@ namespace MoveMind.DAO.Entities.Identity
         public ApplicationUser AspNetUser { get; set; } = null!;
         public PerfilSaude? PerfilSaude { get; set; }
         public ICollection<MetaHabito> MetasHabito { get; set; } = [];
+        public ICollection<PrioridadeHabito> PrioridadesHabito { get; set; } = [];
         public ICollection<RegistroAgua> RegistrosAgua { get; set; } = [];
         public ICollection<RegistroSono> RegistrosSono { get; set; } = [];
         public ICollection<Medicamento> Medicamentos { get; set; } = [];

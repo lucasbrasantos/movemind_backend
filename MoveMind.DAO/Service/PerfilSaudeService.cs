@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Saude;
 using MoveMind.DAO.IService;
@@ -67,6 +68,11 @@ namespace MoveMind.DAO.Service
             perfil.AlturaCm = request.AlturaCm;
             perfil.ObjetivoPrincipal = NormalizarTexto(request.ObjetivoPrincipal);
             perfil.Preferencias = NormalizarTexto(request.Preferencias);
+            if (request.PreferenciasUso is not null)
+            {
+                perfil.PreferenciasUso = JsonSerializer.Serialize(
+                    request.PreferenciasUso.Distinct(StringComparer.Ordinal).OrderBy(x => x).ToArray());
+            }
             perfil.Observacoes = NormalizarTexto(request.Observacoes);
             perfil.AtualizadoEm = DateTime.UtcNow;
 
@@ -91,6 +97,9 @@ namespace MoveMind.DAO.Service
             if (request.AlturaCm > 300) return "Altura informada esta fora da faixa aceita.";
             if (request.ObjetivoPrincipal?.Length > 255) return "Objetivo principal deve ter no maximo 255 caracteres.";
             if (request.Preferencias?.Length > 512) return "Preferencias devem ter no maximo 512 caracteres.";
+            if (request.PreferenciasUso is not null && request.PreferenciasUso.Any(x =>
+                x is not ("lembretes_discretos" or "registros_rapidos" or "ritmo_livre" or "foco_matinal")))
+                return "Preferencia de uso invalida.";
             if (request.Observacoes?.Length > 512) return "Observacoes devem ter no maximo 512 caracteres.";
 
             return null;
@@ -117,6 +126,7 @@ namespace MoveMind.DAO.Service
                 AlturaCm = perfil.AlturaCm,
                 ObjetivoPrincipal = perfil.ObjetivoPrincipal,
                 Preferencias = perfil.Preferencias,
+                PreferenciasUso = JsonSerializer.Deserialize<List<string>>(perfil.PreferenciasUso ?? "[]") ?? [],
                 Observacoes = perfil.Observacoes,
                 AtualizadoEm = perfil.AtualizadoEm
             };

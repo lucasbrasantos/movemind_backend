@@ -6,6 +6,7 @@ namespace MoveMind.DAO.Models.API
         public decimal? AlturaCm { get; set; }
         public string? ObjetivoPrincipal { get; set; }
         public string? Preferencias { get; set; }
+        public List<string>? PreferenciasUso { get; set; }
         public string? Observacoes { get; set; }
     }
 
@@ -16,6 +17,7 @@ namespace MoveMind.DAO.Models.API
         public decimal? AlturaCm { get; set; }
         public string? ObjetivoPrincipal { get; set; }
         public string? Preferencias { get; set; }
+        public List<string> PreferenciasUso { get; set; } = [];
         public string? Observacoes { get; set; }
         public DateTime AtualizadoEm { get; set; }
     }

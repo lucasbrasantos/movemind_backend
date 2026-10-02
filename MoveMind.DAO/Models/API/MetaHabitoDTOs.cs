@@ -5,6 +5,10 @@ namespace MoveMind.DAO.Models.API
     public class MetaHabitoRequestDTO
     {
         public decimal? ValorAlvo { get; set; }
+        public string? Unidade { get; set; }
+        public PeriodicidadeMeta? Periodicidade { get; set; }
+        public DateOnly? DataInicio { get; set; }
+        public DateOnly? DataFim { get; set; }
         public string? Observacoes { get; set; }
     }
 
@@ -26,6 +30,8 @@ namespace MoveMind.DAO.Models.API
         public bool Ativa { get; set; }
         public DateTime DataInicioVigencia { get; set; }
         public DateTime? DataFimVigencia { get; set; }
+        public DateOnly Inicio { get; set; }
+        public DateOnly? Fim { get; set; }
         public string? Observacoes { get; set; }
     }
 
@@ -35,5 +41,6 @@ namespace MoveMind.DAO.Models.API
         public bool ExisteSono { get; set; }
         public MetaHabitoResponseDTO? Agua { get; set; }
         public MetaHabitoResponseDTO? Sono { get; set; }
+        public List<MetaHabitoResponseDTO> Agendadas { get; set; } = [];
     }
 }

@@ -1529,9 +1529,8 @@ namespace MoveMind.DAO.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId", "TipoHabito")
-                        .IsUnique()
-                        .HasFilter("[Ativa] = 1");
+                    b.HasIndex("UsuarioId", "TipoHabito", "DataInicioVigencia")
+                        .IsUnique();
 
                     b.ToTable("MetaHabito", null, t =>
                         {
@@ -1631,6 +1630,10 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<string>("PreferenciasUso")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
@@ -1644,6 +1647,31 @@ namespace MoveMind.DAO.Migrations
                             t.HasCheckConstraint("CK_PerfilSaude_AlturaCm", "[AlturaCm] IS NULL OR [AlturaCm] > 0");
 
                             t.HasCheckConstraint("CK_PerfilSaude_PesoKg", "[PesoKg] IS NULL OR [PesoKg] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.PrioridadeHabito", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("TipoHabito")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "TipoHabito")
+                        .IsUnique();
+
+                    b.ToTable("PrioridadeHabito", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2)");
                         });
                 });
 
@@ -2070,6 +2098,17 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.PrioridadeHabito", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithMany("PrioridadesHabito")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Identity.ApplicationUser", b =>
                 {
                     b.Navigation("Usuario");
@@ -2092,6 +2131,8 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("Notificacoes");
 
                     b.Navigation("PerfilSaude");
+
+                    b.Navigation("PrioridadesHabito");
 
                     b.Navigation("RegistrosAgua");
 

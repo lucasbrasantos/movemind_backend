@@ -129,28 +129,68 @@ namespace MoveMind.DAO.Service
                 return ServiceResult<MetaHabitoResponseDTO>.ValidationError(validacao);
             }
 
-            var meta = await _context.MetasHabito
-                .FirstOrDefaultAsync(e => e.UsuarioId == usuarioId && e.TipoHabito == tipoHabito && e.Ativa, cancellationToken);
+            var metas = await _context.MetasHabito
+                .Where(e => e.UsuarioId == usuarioId && e.TipoHabito == tipoHabito)
+                .OrderBy(e => e.DataInicioVigencia).ToListAsync(cancellationToken);
+            var legado = request.Unidade is null && request.Periodicidade is null &&
+                request.DataInicio is null && request.DataFim is null;
+            var atual = MetaPeriodo.Vigente(metas, MetaPeriodo.Hoje);
+            if (legado && atual is not null &&
+                (atual.Periodicidade != PeriodicidadeMeta.Diaria || atual.Unidade != ResolverUnidade(tipoHabito)))
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Informe a configuracao completa para alterar esta meta.");
 
-            if (meta is null)
+            var inicio = request.DataInicio ?? MetaPeriodo.Hoje;
+            var fim = request.DataFim;
+            if (!legado && (request.Unidade is null || request.Periodicidade is null || request.DataInicio is null))
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Unidade, periodicidade e inicio sao obrigatorios na configuracao completa.");
+            if (inicio < MetaPeriodo.Hoje || (fim.HasValue && fim.Value < inicio))
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Vigencia invalida. Use hoje ou uma data futura.");
+
+            var unidade = request.Unidade?.Trim().ToLowerInvariant() ?? ResolverUnidade(tipoHabito);
+            if ((tipoHabito == TipoHabito.Agua && unidade is not ("litros" or "mililitros")) ||
+                (tipoHabito == TipoHabito.Sono && unidade is not ("horas" or "minutos")))
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Unidade invalida para o habito.");
+            var periodicidade = request.Periodicidade ?? PeriodicidadeMeta.Diaria;
+            if (periodicidade is not (PeriodicidadeMeta.Diaria or PeriodicidadeMeta.Semanal))
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Use periodicidade diaria ou semanal.");
+            var valorBase = request.ValorAlvo!.Value * (unidade is "litros" or "horas" ? 1m : 0.001m);
+            if (unidade == "minutos") valorBase = request.ValorAlvo.Value / 60m;
+            var limite = tipoHabito == TipoHabito.Agua
+                ? (periodicidade == PeriodicidadeMeta.Diaria ? 20m : 140m)
+                : (periodicidade == PeriodicidadeMeta.Diaria ? 24m : 168m);
+            if (valorBase > limite)
+                return ServiceResult<MetaHabitoResponseDTO>.ValidationError("Valor alvo informado esta fora da faixa aceita.");
+
+            // Uma unica configuracao futura por habito: substitui-la e seguro antes da vigencia.
+            var agendadas = metas.Where(m => MetaPeriodo.Data(m.DataInicioVigencia) > MetaPeriodo.Hoje).ToArray();
+            var reutilizar = inicio > MetaPeriodo.Hoje ? agendadas.FirstOrDefault() : null;
+            var inicioAgendadoAnterior = agendadas.Length > 0 ? MetaPeriodo.Data(agendadas[0].DataInicioVigencia) : (DateOnly?)null;
+            foreach (var agendada in agendadas.Where(m => m != reutilizar))
+                _context.MetasHabito.Remove(agendada);
+            if (atual is not null)
             {
-                meta = new MetaHabito
+                var inicioAtual = MetaPeriodo.Data(atual.DataInicioVigencia);
+                if (inicioAtual < inicio)
                 {
-                    UsuarioId = usuarioId,
-                    TipoHabito = tipoHabito,
-                    Periodicidade = PeriodicidadeMeta.Diaria,
-                    DataInicioVigencia = DateTime.UtcNow,
-                    Ativa = true
-                };
-
-                _context.MetasHabito.Add(meta);
+                    var novoFim = inicio.AddDays(-1);
+                    if (!atual.DataFimVigencia.HasValue || MetaPeriodo.Data(atual.DataFimVigencia.Value) > novoFim ||
+                        (inicioAgendadoAnterior.HasValue && atual.DataFimVigencia.HasValue &&
+                         MetaPeriodo.Data(atual.DataFimVigencia.Value) == inicioAgendadoAnterior.Value.AddDays(-1)))
+                        atual.DataFimVigencia = MetaPeriodo.ParaUtc(novoFim);
+                    if (inicio == MetaPeriodo.Hoje) atual.Ativa = false;
+                }
             }
 
-            meta.ValorAlvo = request.ValorAlvo!.Value;
-            meta.Unidade = ResolverUnidade(tipoHabito);
-            meta.Periodicidade = PeriodicidadeMeta.Diaria;
-            meta.DataFimVigencia = null;
+            var meta = reutilizar ?? (atual is not null && MetaPeriodo.Data(atual.DataInicioVigencia) == inicio
+                ? atual : new MetaHabito { UsuarioId = usuarioId, TipoHabito = tipoHabito });
+            meta.ValorAlvo = request.ValorAlvo.Value;
+            meta.Unidade = unidade;
+            meta.Periodicidade = periodicidade;
+            meta.DataInicioVigencia = MetaPeriodo.ParaUtc(inicio);
+            meta.DataFimVigencia = fim.HasValue ? MetaPeriodo.ParaUtc(fim.Value) : null;
+            meta.Ativa = true;
             meta.Observacoes = NormalizarTexto(request.Observacoes);
+            if (meta.Id == 0) _context.MetasHabito.Add(meta);
 
             if (salvarAlteracoes)
             {
@@ -162,28 +202,29 @@ namespace MoveMind.DAO.Service
 
         private async Task<MetasHabitoResponseDTO> ObterMetasResponseAsync(int usuarioId, CancellationToken cancellationToken)
         {
-            var metas = await _context.MetasHabito
-                .AsNoTracking()
-                .Where(e => e.UsuarioId == usuarioId && e.Ativa && (e.TipoHabito == TipoHabito.Agua || e.TipoHabito == TipoHabito.Sono))
+            var metas = await _context.MetasHabito.AsNoTracking()
+                .Where(e => e.UsuarioId == usuarioId && (e.TipoHabito == TipoHabito.Agua || e.TipoHabito == TipoHabito.Sono))
                 .ToArrayAsync(cancellationToken);
-
-            var agua = metas.FirstOrDefault(e => e.TipoHabito == TipoHabito.Agua);
-            var sono = metas.FirstOrDefault(e => e.TipoHabito == TipoHabito.Sono);
+            var agua = MetaPeriodo.Vigente(metas.Where(e => e.TipoHabito == TipoHabito.Agua), MetaPeriodo.Hoje);
+            var sono = MetaPeriodo.Vigente(metas.Where(e => e.TipoHabito == TipoHabito.Sono), MetaPeriodo.Hoje);
 
             return new MetasHabitoResponseDTO
             {
                 ExisteAgua = agua is not null,
                 ExisteSono = sono is not null,
                 Agua = agua is null ? null : Map(agua),
-                Sono = sono is null ? null : Map(sono)
+                Sono = sono is null ? null : Map(sono),
+                Agendadas = metas.Where(e => MetaPeriodo.Data(e.DataInicioVigencia) > MetaPeriodo.Hoje)
+                    .OrderBy(e => e.DataInicioVigencia).Select(Map).ToList()
             };
         }
 
         private async Task<MetaHabito?> ObterMetaAtivaAsync(int usuarioId, TipoHabito tipoHabito, CancellationToken cancellationToken)
         {
-            return await _context.MetasHabito
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.UsuarioId == usuarioId && e.TipoHabito == tipoHabito && e.Ativa, cancellationToken);
+            var metas = await _context.MetasHabito.AsNoTracking()
+                .Where(e => e.UsuarioId == usuarioId && e.TipoHabito == tipoHabito)
+                .ToArrayAsync(cancellationToken);
+            return MetaPeriodo.Vigente(metas, MetaPeriodo.Hoje);
         }
 
         private async Task<bool> UsuarioExisteAsync(int usuarioId, CancellationToken cancellationToken)
@@ -198,7 +239,8 @@ namespace MoveMind.DAO.Service
             if (request is null) return "Dados da meta sao obrigatorios.";
             if (!request.ValorAlvo.HasValue) return "Valor alvo e obrigatorio.";
             if (request.ValorAlvo <= 0) return "Valor alvo deve ser maior que zero.";
-            if (request.ValorAlvo > 1000) return "Valor alvo informado esta fora da faixa aceita.";
+            if (decimal.Round(request.ValorAlvo.Value, 2) != request.ValorAlvo.Value)
+                return "Valor alvo aceita no maximo duas casas decimais.";
             if (request.Observacoes?.Length > 512) return "Observacoes devem ter no maximo 512 caracteres.";
 
             return null;
@@ -243,6 +285,8 @@ namespace MoveMind.DAO.Service
                 Ativa = meta.Ativa,
                 DataInicioVigencia = meta.DataInicioVigencia,
                 DataFimVigencia = meta.DataFimVigencia,
+                Inicio = MetaPeriodo.Data(meta.DataInicioVigencia),
+                Fim = meta.DataFimVigencia.HasValue ? MetaPeriodo.Data(meta.DataFimVigencia.Value) : null,
                 Observacoes = meta.Observacoes
             };
         }

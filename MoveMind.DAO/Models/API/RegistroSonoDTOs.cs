@@ -40,11 +40,12 @@ namespace MoveMind.DAO.Models.API
         public decimal TotalHoras { get; set; }
         public decimal MediaMinutos { get; set; }
         public decimal MediaHoras { get; set; }
-        public decimal MetaDiariaMinutos { get; set; }
-        public decimal MetaDiariaHoras { get; set; }
-        public decimal DeficitMedioMinutos { get; set; }
-        public decimal SuperavitMedioMinutos { get; set; }
-        public decimal PercentualMedio { get; set; }
+        public decimal? MetaDiariaMinutos { get; set; }
+        public decimal? MetaDiariaHoras { get; set; }
+        public decimal? DeficitMedioMinutos { get; set; }
+        public decimal? SuperavitMedioMinutos { get; set; }
+        public decimal? PercentualMedio { get; set; }
+        public List<MetaPeriodoResumoDTO> PeriodosMeta { get; set; } = [];
         public int QuantidadeRegistros { get; set; }
         public decimal? MediaQualidade { get; set; }
         public bool MetaConfigurada { get; set; }

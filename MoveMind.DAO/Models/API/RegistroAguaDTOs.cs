@@ -37,5 +37,6 @@ namespace MoveMind.DAO.Models.API
         public int QuantidadeRegistros { get; set; }
         public bool MetaConfigurada { get; set; }
         public bool MetaPadraoAplicada { get; set; }
+        public MetaPeriodoResumoDTO PeriodoMeta { get; set; } = new();
     }
 }

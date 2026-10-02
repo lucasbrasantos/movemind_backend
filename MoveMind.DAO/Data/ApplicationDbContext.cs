@@ -26,6 +26,7 @@ namespace MoveMind.DAO.Data
         public DbSet<Usuario> Usuarios => Set<Usuario>();
         public DbSet<PerfilSaude> PerfisSaude => Set<PerfilSaude>();
         public DbSet<MetaHabito> MetasHabito => Set<MetaHabito>();
+        public DbSet<PrioridadeHabito> PrioridadesHabito => Set<PrioridadeHabito>();
         public DbSet<RegistroAgua> RegistrosAgua => Set<RegistroAgua>();
         public DbSet<RegistroSono> RegistrosSono => Set<RegistroSono>();
         public DbSet<Medicamento> Medicamentos => Set<Medicamento>();
@@ -125,12 +126,22 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.AlturaCm).HasPrecision(10, 2);
                 entity.Property(e => e.ObjetivoPrincipal).HasMaxLength(255);
                 entity.Property(e => e.Preferencias).HasMaxLength(512);
+                entity.Property(e => e.PreferenciasUso).HasMaxLength(512);
                 entity.Property(e => e.Observacoes).HasMaxLength(512);
                 entity.Property(e => e.AtualizadoEm).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.HasIndex(e => e.UsuarioId).IsUnique();
                 entity.HasCheckConstraint("CK_PerfilSaude_PesoKg", "[PesoKg] IS NULL OR [PesoKg] > 0");
                 entity.HasCheckConstraint("CK_PerfilSaude_AlturaCm", "[AlturaCm] IS NULL OR [AlturaCm] > 0");
                 entity.HasOne(e => e.Usuario).WithOne(e => e.PerfilSaude).HasForeignKey<PerfilSaude>(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PrioridadeHabito>(entity =>
+            {
+                entity.ToTable("PrioridadeHabito");
+                entity.HasIndex(e => new { e.UsuarioId, e.TipoHabito }).IsUnique();
+                entity.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2)");
+                entity.HasOne(e => e.Usuario).WithMany(e => e.PrioridadesHabito)
+                    .HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<MetaHabito>(entity =>
@@ -142,7 +153,7 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.DataFimVigencia).HasPrecision(0);
                 entity.Property(e => e.Ativa).HasDefaultValue(true);
                 entity.Property(e => e.Observacoes).HasMaxLength(512);
-                entity.HasIndex(e => new { e.UsuarioId, e.TipoHabito }).IsUnique().HasFilter("[Ativa] = 1");
+                entity.HasIndex(e => new { e.UsuarioId, e.TipoHabito, e.DataInicioVigencia }).IsUnique();
                 entity.HasCheckConstraint("CK_MetaHabito_TipoHabito", "[TipoHabito] IN (1,2,3,4,5)");
                 entity.HasCheckConstraint("CK_MetaHabito_Periodicidade", "[Periodicidade] IN (1,2,3,4)");
                 entity.HasCheckConstraint("CK_MetaHabito_ValorAlvo", "[ValorAlvo] > 0");

@@ -161,19 +161,23 @@ namespace MoveMind.DAO.Service
             var inicio = dataConsulta.ToDateTime(TimeOnly.MinValue);
             var fim = inicio.AddDays(1);
 
-            var consumos = await _context.RegistrosAgua
-                .AsNoTracking()
-                .Where(e => e.UsuarioId == usuarioId && e.DataHoraRegistro >= inicio && e.DataHoraRegistro < fim)
-                .Select(e => e.VolumeMl)
+            var metas = await _context.MetasHabito.AsNoTracking()
+                .Where(e => e.UsuarioId == usuarioId && e.TipoHabito == TipoHabito.Agua)
                 .ToArrayAsync(cancellationToken);
-
-            var meta = await _context.MetasHabito
+            var metaNaData = MetaPeriodo.Vigente(metas, dataConsulta);
+            var inicioPeriodo = metaNaData?.Periodicidade == PeriodicidadeMeta.Semanal
+                ? MetaPeriodo.Semana(dataConsulta).Inicio : dataConsulta;
+            var inicioPeriodoHora = inicioPeriodo.ToDateTime(TimeOnly.MinValue);
+            var registrosPeriodo = await _context.RegistrosAgua
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.UsuarioId == usuarioId && e.TipoHabito == TipoHabito.Agua && e.Ativa, cancellationToken);
-
-            var metaMl = meta is null ? MetaPadraoMl : meta.ValorAlvo * 1000m;
-            var total = consumos.Sum();
-            var percentual = metaMl <= 0 ? 0 : Math.Round(total / metaMl * 100m, 2);
+                .Where(e => e.UsuarioId == usuarioId && e.DataHoraRegistro >= inicioPeriodoHora && e.DataHoraRegistro < fim)
+                .Select(e => new { e.DataHoraRegistro, e.VolumeMl })
+                .ToArrayAsync(cancellationToken);
+            var total = registrosPeriodo.Where(e => e.DataHoraRegistro >= inicio).Sum(e => e.VolumeMl);
+            var periodoMeta = MetaPeriodo.Resumir(metas, inicioPeriodo,
+                metaNaData?.Periodicidade == PeriodicidadeMeta.Semanal ? MetaPeriodo.Semana(dataConsulta).Fim : dataConsulta,
+                MetaPadraoMl, registrosPeriodo.Sum(e => e.VolumeMl));
+            var metaMl = periodoMeta.Alvo;
 
             return ServiceResult<RegistroAguaResumoDiarioResponseDTO>.Ok(new RegistroAguaResumoDiarioResponseDTO
             {
@@ -181,11 +185,12 @@ namespace MoveMind.DAO.Service
                 TotalConsumidoMl = total,
                 MetaMl = metaMl,
                 MetaLitros = metaMl / 1000m,
-                RestanteMl = Math.Max(metaMl - total, 0),
-                Percentual = percentual,
-                QuantidadeRegistros = consumos.Length,
-                MetaConfigurada = meta is not null,
-                MetaPadraoAplicada = meta is null
+                RestanteMl = Math.Max(metaMl - periodoMeta.Realizado, 0),
+                Percentual = periodoMeta.Percentual,
+                QuantidadeRegistros = registrosPeriodo.Count(e => e.DataHoraRegistro >= inicio),
+                MetaConfigurada = periodoMeta.MetaConfigurada,
+                MetaPadraoAplicada = periodoMeta.MetaPadraoAplicada,
+                PeriodoMeta = periodoMeta
             });
         }
 

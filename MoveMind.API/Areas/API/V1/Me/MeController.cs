@@ -16,15 +16,18 @@ namespace MoveMind.API.Areas.API.V1.Me
         private readonly IUsuarioService _usuarioService;
         private readonly IPerfilSaudeService _perfilSaudeService;
         private readonly IMetaHabitoService _metaHabitoService;
+        private readonly IPrioridadesService _prioridadesService;
 
         public MeController(
             IUsuarioService usuarioService,
             IPerfilSaudeService perfilSaudeService,
-            IMetaHabitoService metaHabitoService)
+            IMetaHabitoService metaHabitoService,
+            IPrioridadesService prioridadesService)
         {
             _usuarioService = usuarioService;
             _perfilSaudeService = perfilSaudeService;
             _metaHabitoService = metaHabitoService;
+            _prioridadesService = prioridadesService;
         }
 
         [HttpGet]
@@ -39,6 +42,24 @@ namespace MoveMind.API.Areas.API.V1.Me
 
             var response = await _usuarioService.ObterPorAspNetUserIdAsync(aspNetUserId, cancellationToken);
             return this.CreateResponse(response);
+        }
+
+        [HttpGet("prioridades")]
+        public async Task<IActionResult> ObterPrioridades(CancellationToken cancellationToken)
+        {
+            var usuarioId = this.GetUsuarioId();
+            if (!usuarioId.HasValue)
+                return this.CreateResponse(ServiceResult<PrioridadesResponseDTO>.Unauthorized("Sessao invalida."));
+            return this.CreateResponse(await _prioridadesService.ObterAsync(usuarioId.Value, cancellationToken));
+        }
+
+        [HttpPut("prioridades")]
+        public async Task<IActionResult> SalvarPrioridades([FromBody] PrioridadesRequestDTO request, CancellationToken cancellationToken)
+        {
+            var usuarioId = this.GetUsuarioId();
+            if (!usuarioId.HasValue)
+                return this.CreateResponse(ServiceResult<PrioridadesResponseDTO>.Unauthorized("Sessao invalida."));
+            return this.CreateResponse(await _prioridadesService.SalvarAsync(usuarioId.Value, request, cancellationToken));
         }
 
         [HttpGet("perfil-saude")]

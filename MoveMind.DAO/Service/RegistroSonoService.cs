@@ -204,20 +204,41 @@ namespace MoveMind.DAO.Service
             var inicioDataHora = periodo.Inicio.ToDateTime(TimeOnly.MinValue);
             var fimExclusivo = periodo.Fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
-            var registros = await _context.RegistrosSono
-                .AsNoTracking()
-                .Where(e => e.UsuarioId == usuarioId && e.InicioSono >= inicioDataHora && e.InicioSono < fimExclusivo)
-                .Select(e => new { e.DuracaoMinutos, e.QualidadeSono })
+            var metas = await _context.MetasHabito.AsNoTracking()
+                .Where(e => e.UsuarioId == usuarioId && e.TipoHabito == TipoHabito.Sono)
                 .ToArrayAsync(cancellationToken);
-
-            var meta = await _context.MetasHabito
+            var semanasComMetaSemanal = new HashSet<DateOnly>();
+            for (var dia = periodo.Inicio; dia <= periodo.Fim; dia = dia.AddDays(1))
+                if (MetaPeriodo.Vigente(metas, dia)?.Periodicidade == PeriodicidadeMeta.Semanal)
+                    semanasComMetaSemanal.Add(MetaPeriodo.Semana(dia).Inicio);
+            var inicioBusca = semanasComMetaSemanal.Count == 0 ? periodo.Inicio :
+                (semanasComMetaSemanal.Min() < periodo.Inicio ? semanasComMetaSemanal.Min() : periodo.Inicio);
+            var fimBusca = semanasComMetaSemanal.Count == 0 ? periodo.Fim :
+                (semanasComMetaSemanal.Max().AddDays(6) > periodo.Fim ? semanasComMetaSemanal.Max().AddDays(6) : periodo.Fim);
+            var registrosBusca = await _context.RegistrosSono
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.UsuarioId == usuarioId && e.TipoHabito == TipoHabito.Sono && e.Ativa, cancellationToken);
-
-            var metaHoras = meta?.ValorAlvo ?? MetaPadraoHoras;
-            var metaMinutos = metaHoras * 60m;
+                .Where(e => e.UsuarioId == usuarioId && e.InicioSono >= inicioBusca.ToDateTime(TimeOnly.MinValue) &&
+                    e.InicioSono < fimBusca.AddDays(1).ToDateTime(TimeOnly.MinValue))
+                .Select(e => new { e.InicioSono, e.DuracaoMinutos, e.QualidadeSono })
+                .ToArrayAsync(cancellationToken);
+            var registros = registrosBusca.Where(e => e.InicioSono >= inicioDataHora && e.InicioSono < fimExclusivo).ToArray();
+            var periodosMeta = new List<MetaPeriodoResumoDTO>();
+            for (var dia = periodo.Inicio; dia <= periodo.Fim;)
+            {
+                var semana = MetaPeriodo.Semana(dia);
+                var semanal = semanasComMetaSemanal.Contains(semana.Inicio);
+                var inicioMeta = semanal ? semana.Inicio : dia;
+                var fimMeta = semanal ? semana.Fim : dia;
+                var realizado = registrosBusca.Where(e => DateOnly.FromDateTime(e.InicioSono) >= inicioMeta &&
+                    DateOnly.FromDateTime(e.InicioSono) <= fimMeta).Sum(e => e.DuracaoMinutos);
+                periodosMeta.Add(MetaPeriodo.Resumir(metas, inicioMeta, fimMeta, MetaPadraoHoras * 60m, realizado));
+                dia = fimMeta.AddDays(1);
+            }
             var totalMinutos = registros.Sum(e => e.DuracaoMinutos);
-            var mediaMinutos = registros.Length == 0 ? 0 : Math.Round(totalMinutos / (decimal)registros.Length, 2);
+            var noites = registros.GroupBy(e => DateOnly.FromDateTime(e.InicioSono)).Select(g => g.Sum(x => x.DuracaoMinutos)).ToArray();
+            var mediaMinutos = noites.Length == 0 ? 0m : Math.Round(noites.Sum() / (decimal)noites.Length, 2);
+            var metaDiariaMinutos = semanasComMetaSemanal.Count == 0
+                ? Math.Round(periodosMeta.Average(p => p.Alvo), 2) : (decimal?)null;
             var qualidades = registros.Where(e => e.QualidadeSono.HasValue).Select(e => e.QualidadeSono!.Value).ToArray();
 
             return ServiceResult<RegistroSonoResumoResponseDTO>.Ok(new RegistroSonoResumoResponseDTO
@@ -228,15 +249,17 @@ namespace MoveMind.DAO.Service
                 TotalHoras = Math.Round(totalMinutos / 60m, 2),
                 MediaMinutos = mediaMinutos,
                 MediaHoras = Math.Round(mediaMinutos / 60m, 2),
-                MetaDiariaMinutos = metaMinutos,
-                MetaDiariaHoras = metaHoras,
-                DeficitMedioMinutos = Math.Max(metaMinutos - mediaMinutos, 0),
-                SuperavitMedioMinutos = Math.Max(mediaMinutos - metaMinutos, 0),
-                PercentualMedio = metaMinutos <= 0 ? 0 : Math.Round(mediaMinutos / metaMinutos * 100m, 2),
+                MetaDiariaMinutos = metaDiariaMinutos,
+                MetaDiariaHoras = metaDiariaMinutos / 60m,
+                DeficitMedioMinutos = metaDiariaMinutos.HasValue ? Math.Max(metaDiariaMinutos.Value - mediaMinutos, 0) : null,
+                SuperavitMedioMinutos = metaDiariaMinutos.HasValue ? Math.Max(mediaMinutos - metaDiariaMinutos.Value, 0) : null,
+                PercentualMedio = metaDiariaMinutos.HasValue && metaDiariaMinutos.Value > 0
+                    ? Math.Round(mediaMinutos / metaDiariaMinutos.Value * 100m, 2) : null,
+                PeriodosMeta = periodosMeta,
                 QuantidadeRegistros = registros.Length,
                 MediaQualidade = qualidades.Length == 0 ? null : Math.Round((decimal)qualidades.Average(), 2),
-                MetaConfigurada = meta is not null,
-                MetaPadraoAplicada = meta is null
+                MetaConfigurada = periodosMeta.Any(p => p.MetaConfigurada),
+                MetaPadraoAplicada = periodosMeta.Any(p => p.MetaPadraoAplicada)
             });
         }
 

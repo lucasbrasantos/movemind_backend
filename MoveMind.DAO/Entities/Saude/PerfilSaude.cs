@@ -10,6 +10,7 @@ namespace MoveMind.DAO.Entities.Saude
         public decimal? AlturaCm { get; set; }
         public string? ObjetivoPrincipal { get; set; }
         public string? Preferencias { get; set; }
+        public string? PreferenciasUso { get; set; }
         public string? Observacoes { get; set; }
         public DateTime AtualizadoEm { get; set; }
 
