@@ -48,9 +48,18 @@ namespace MoveMind.DAO.Service
                 return ServiceResult<ResultadoPaginado<RegistroAguaResponseDTO>>.ValidationError("Ordenacao invalida. Use dataHoraRegistro ou volumeMl.");
             }
 
+            if (request.Data.HasValue && (request.Inicio.HasValue || request.Fim.HasValue))
+                return ServiceResult<ResultadoPaginado<RegistroAguaResponseDTO>>.ValidationError("Use Data ou Inicio/Fim, sem combinar os filtros.");
+            if (request.Inicio.HasValue != request.Fim.HasValue)
+                return ServiceResult<ResultadoPaginado<RegistroAguaResponseDTO>>.ValidationError("Informe Inicio e Fim para consultar um intervalo.");
+            if (request.Inicio > request.Fim)
+                return ServiceResult<ResultadoPaginado<RegistroAguaResponseDTO>>.ValidationError("Data inicial deve ser menor ou igual a data final.");
+
             var data = request.Data ?? DateOnly.FromDateTime(HorarioBrasilia.Agora());
-            var inicio = data.ToDateTime(TimeOnly.MinValue);
-            var fim = inicio.AddDays(1);
+            var inicio = (request.Inicio ?? data).ToDateTime(TimeOnly.MinValue);
+            var dataFim = request.Fim ?? data;
+            // Evita overflow de AddDays para a maior data aceita por DateOnly.
+            var fim = dataFim == DateOnly.MaxValue ? DateTime.MaxValue : dataFim.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
             var query = _context.RegistrosAgua
                 .AsNoTracking()
@@ -134,6 +143,35 @@ namespace MoveMind.DAO.Service
             await _context.SaveChangesAsync(cancellationToken);
 
             return ServiceResult<RegistroAguaResponseDTO>.Created(Map(registro), "Consumo de agua registrado com sucesso.");
+        }
+
+        public async Task<ServiceResult<RegistroAguaResponseDTO>> AtualizarAsync(
+            int usuarioId,
+            int id,
+            RegistroAguaRequestDTO request,
+            CancellationToken cancellationToken = default)
+        {
+            var validacao = ValidarRequest(request);
+            if (validacao is not null)
+                return ServiceResult<RegistroAguaResponseDTO>.ValidationError(validacao);
+
+            var registro = await _context.RegistrosAgua
+                .FirstOrDefaultAsync(e => e.Id == id && e.UsuarioId == usuarioId, cancellationToken);
+            if (registro is null)
+                return ServiceResult<RegistroAguaResponseDTO>.NotFound("Registro de agua nao encontrado.");
+
+            var dataHora = request.DataHoraRegistro.HasValue
+                ? HorarioBrasilia.Normalizar(request.DataHoraRegistro.Value)
+                : registro.DataHoraRegistro;
+            if (dataHora > HorarioBrasilia.Agora().Add(ToleranciaFuturo))
+                return ServiceResult<RegistroAguaResponseDTO>.ValidationError("Data e hora do registro nao podem estar no futuro.");
+
+            registro.DataHoraRegistro = dataHora;
+            registro.VolumeMl = request.VolumeMl;
+            registro.OrigemRegistro = request.OrigemRegistro ?? registro.OrigemRegistro;
+            registro.Observacoes = NormalizarTexto(request.Observacoes);
+            await _context.SaveChangesAsync(cancellationToken);
+            return ServiceResult<RegistroAguaResponseDTO>.Ok(Map(registro), "Registro de agua atualizado com sucesso.");
         }
 
         public async Task<ServiceResult> ExcluirAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
