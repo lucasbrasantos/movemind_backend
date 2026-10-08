@@ -13,6 +13,7 @@ namespace MoveMind.DAO.Extensions
             if (request.Pagina < 1) return "Pagina deve ser maior ou igual a 1.";
             if (request.TamanhoPagina < 1) return "Tamanho da pagina deve ser maior ou igual a 1.";
             if (request.TamanhoPagina > TamanhoPaginaMaximo) return $"Tamanho da pagina deve ser no maximo {TamanhoPaginaMaximo}.";
+            if ((long)(request.Pagina - 1) * request.TamanhoPagina > int.MaxValue) return "Pagina excede o limite permitido.";
             if (!string.Equals(request.Direcao, "asc", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(request.Direcao, "desc", StringComparison.OrdinalIgnoreCase))
             {

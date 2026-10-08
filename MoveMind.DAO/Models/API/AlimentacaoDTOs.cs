@@ -1,0 +1,151 @@
+using MoveMind.Util.Enums;
+using MoveMind.Util.Helpers;
+
+namespace MoveMind.DAO.Models.API
+{
+    public class AlimentoResumoDTO
+    {
+        public int Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        public string Fonte { get; set; } = "TBCA";
+    }
+
+    public class AlimentoResponseDTO : AlimentoResumoDTO
+    {
+        public string? Descricao { get; set; }
+        public decimal BaseQuantidade { get; set; } = 100m;
+        public string BaseUnidade { get; set; } = "g";
+        public NutrienteBase[] Nutrientes { get; set; } = [];
+    }
+
+    public class AlimentoSugestaoDTO : AlimentoResumoDTO
+    {
+        public bool CorrespondenciaExata { get; set; }
+    }
+
+    public class AlimentoDetectadoDTO
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string? Preparo { get; set; }
+        public decimal? GramasEstimados { get; set; }
+        public decimal? Confianca { get; set; }
+        public int? AlimentoSugeridoId { get; set; }
+        public AlimentoSugestaoDTO[] Sugestoes { get; set; } = [];
+    }
+
+    public class AnaliseRefeicaoResponseDTO
+    {
+        public int Id { get; set; }
+        public Guid? IdRequisicao { get; set; }
+        public EstadoAnaliseRefeicao Estado { get; set; }
+        public string EstadoNome { get; set; } = string.Empty;
+        public DateTime CriadaEmUtc { get; set; }
+        public DateTime? IniciadaEmUtc { get; set; }
+        public DateTime? FinalizadaEmUtc { get; set; }
+        public DateTime? ExpiraEmUtc { get; set; }
+        public int? RegistroRefeicaoId { get; set; }
+        public string? CodigoFalha { get; set; }
+        public bool PodeReprocessar { get; set; }
+        public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
+        public string[] Avisos { get; set; } = [];
+    }
+
+    public class ReprocessarAnaliseRequestDTO
+    {
+        public Guid IdRequisicao { get; set; }
+    }
+
+    public class NutrienteManualRequestDTO
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public decimal? QuantidadePor100g { get; set; }
+        public bool PossuiTrace { get; set; }
+    }
+
+    public class RefeicaoItemRequestDTO
+    {
+        public int? Id { get; set; }
+        public int? AlimentoId { get; set; }
+        public string? Descricao { get; set; }
+        public decimal Gramas { get; set; }
+        public NutrienteManualRequestDTO[]? NutrientesManuaisPor100g { get; set; }
+        public string? Observacoes { get; set; }
+    }
+
+    public class RefeicaoPreviaRequestDTO
+    {
+        public DateTime? DataHoraRegistro { get; set; }
+        public string Descricao { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        public string? Observacoes { get; set; }
+        public RefeicaoItemRequestDTO[] Itens { get; set; } = [];
+    }
+
+    public class RegistroRefeicaoRequestDTO : RefeicaoPreviaRequestDTO
+    {
+        public Guid IdRequisicao { get; set; }
+        public int? AnaliseId { get; set; }
+    }
+
+    public class RegistroRefeicaoEdicaoRequestDTO : RefeicaoPreviaRequestDTO
+    {
+        public Guid Versao { get; set; }
+    }
+
+    public class RefeicaoItemResponseDTO
+    {
+        public int Id { get; set; }
+        public int? AlimentoId { get; set; }
+        public string Descricao { get; set; } = string.Empty;
+        public decimal Gramas { get; set; }
+        public string Unidade { get; set; } = "g";
+        public string FonteDados { get; set; } = "Manual";
+        public string? Observacoes { get; set; }
+        public NutrienteConsumido[] Nutrientes { get; set; } = [];
+    }
+
+    public class RefeicaoPreviaResponseDTO
+    {
+        public DateTime DataHoraRegistro { get; set; }
+        public string Descricao { get; set; } = string.Empty;
+        public string? Categoria { get; set; }
+        public string? Observacoes { get; set; }
+        public RefeicaoItemResponseDTO[] Itens { get; set; } = [];
+        public TotalNutriente[] Totais { get; set; } = [];
+        // Acucares totais sao opcionais; completude basica considera os seis nutrientes principais.
+        public bool TotaisCompletos { get; set; }
+    }
+
+    public class RegistroRefeicaoResponseDTO : RefeicaoPreviaResponseDTO
+    {
+        public int Id { get; set; }
+        public Guid? IdRequisicao { get; set; }
+        public Guid Versao { get; set; }
+        public OrigemRegistro OrigemRegistro { get; set; }
+        public string OrigemRegistroNome { get; set; } = string.Empty;
+        public ClassificacaoRefeicao Classificacao { get; set; }
+        public bool PossuiFoto { get; set; }
+    }
+
+    public class RegistroRefeicaoListagemRequestDTO : ListagemPaginadaRequest
+    {
+        public DateOnly? Data { get; set; }
+        public DateOnly? Inicio { get; set; }
+        public DateOnly? Fim { get; set; }
+    }
+
+    public class RefeicaoResumoDiarioResponseDTO
+    {
+        public DateOnly Data { get; set; }
+        public int QuantidadeRegistros { get; set; }
+        public TotalNutriente[] Totais { get; set; } = [];
+        public bool TotaisCompletos { get; set; }
+    }
+
+    public class FotoRefeicaoResponseDTO
+    {
+        public string Url { get; set; } = string.Empty;
+        public DateTime ExpiraEmUtc { get; set; }
+    }
+}

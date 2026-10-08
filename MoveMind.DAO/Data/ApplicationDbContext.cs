@@ -274,6 +274,10 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.Descricao).HasMaxLength(255).IsRequired();
                 entity.Property(e => e.Categoria).HasMaxLength(255);
                 entity.Property(e => e.FotoUrl).HasMaxLength(2048);
+                entity.Property(e => e.FotoObjeto).HasMaxLength(512);
+                entity.Property(e => e.HashConteudo).HasMaxLength(64);
+                entity.Property(e => e.Versao).IsConcurrencyToken();
+                entity.HasIndex(e => new { e.UsuarioId, e.IdRequisicao }).IsUnique().HasFilter("[IdRequisicao] IS NOT NULL");
                 entity.Property(e => e.Classificacao).HasDefaultValue(ClassificacaoRefeicao.NaoClassificada);
                 entity.Property(e => e.FonteClassificacao).HasDefaultValue(FonteClassificacao.IA);
                 entity.Property(e => e.OrigemRegistro).HasDefaultValue(OrigemRegistro.Manual);
@@ -290,18 +294,19 @@ namespace MoveMind.DAO.Data
             {
                 entity.ToTable("RegistroRefeicaoItem");
                 entity.Property(e => e.Descricao).HasMaxLength(255).IsRequired();
-                entity.Property(e => e.Quantidade).HasPrecision(10, 3);
+                entity.Property(e => e.Quantidade).HasPrecision(18, 3);
                 entity.Property(e => e.Unidade).HasMaxLength(32).IsRequired();
-                entity.Property(e => e.Calorias).HasPrecision(10, 2);
-                entity.Property(e => e.Carboidratos).HasPrecision(10, 2);
-                entity.Property(e => e.Proteinas).HasPrecision(10, 2);
-                entity.Property(e => e.Gorduras).HasPrecision(10, 2);
-                entity.Property(e => e.Fibras).HasPrecision(10, 2);
-                entity.Property(e => e.Sodio).HasPrecision(10, 2);
-                entity.Property(e => e.Acucares).HasPrecision(10, 2);
+                entity.Property(e => e.Calorias).HasPrecision(18, 6);
+                entity.Property(e => e.Carboidratos).HasPrecision(18, 6);
+                entity.Property(e => e.Proteinas).HasPrecision(18, 6);
+                entity.Property(e => e.Gorduras).HasPrecision(18, 6);
+                entity.Property(e => e.Fibras).HasPrecision(18, 6);
+                entity.Property(e => e.Sodio).HasPrecision(18, 6);
+                entity.Property(e => e.Acucares).HasPrecision(18, 6);
                 entity.Property(e => e.FonteDados).HasMaxLength(30).HasDefaultValue("Manual").IsRequired();
                 entity.Property(e => e.Observacoes).HasMaxLength(512);
                 entity.HasIndex(e => e.RegistroRefeicaoId);
+                entity.HasCheckConstraint("CK_RegistroRefeicaoItem_BaseNutricionalJson", "[BaseNutricionalJson] IS NULL OR ISJSON([BaseNutricionalJson]) = 1");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA')");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_Quantidade", "[Quantidade] > 0");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
@@ -319,25 +324,47 @@ namespace MoveMind.DAO.Data
             modelBuilder.Entity<RegistroRefeicaoItemNutriente>(entity =>
             {
                 entity.ToTable("RegistroRefeicaoItemNutriente");
-                entity.Property(e => e.Quantidade).HasPrecision(10, 3);
+                entity.Property(e => e.Quantidade).HasPrecision(18, 6);
                 entity.Property(e => e.Unidade).HasMaxLength(32).IsRequired();
-                entity.HasIndex(e => new { e.RegistroRefeicaoItemId, e.NutrienteId }).IsUnique();
-                entity.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Quantidade", "[Quantidade] >= 0");
+                entity.Property(e => e.Codigo).HasMaxLength(64).IsRequired();
+                entity.Property(e => e.Nome).HasMaxLength(255).IsRequired();
+                entity.Property(e => e.FonteDados).HasMaxLength(30).IsRequired();
+                entity.Property(e => e.QuantidadePor100g).HasPrecision(18, 6);
+                entity.Property(e => e.BaseQuantidade).HasPrecision(18, 6);
+                entity.Property(e => e.BaseUnidade).HasMaxLength(32).IsRequired();
+                entity.HasIndex(e => new { e.RegistroRefeicaoItemId, e.Codigo }).IsUnique();
+                entity.HasIndex(e => new { e.RegistroRefeicaoItemId, e.NutrienteId }).IsUnique().HasFilter("[NutrienteId] IS NOT NULL");
+                entity.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Base", "[BaseQuantidade] > 0 AND ([QuantidadePor100g] IS NULL OR [QuantidadePor100g] >= 0)");
+                entity.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Quantidade", "[Quantidade] IS NULL OR [Quantidade] >= 0");
                 entity.HasOne(e => e.RegistroRefeicaoItem).WithMany(e => e.Nutrientes).HasForeignKey(e => e.RegistroRefeicaoItemId).OnDelete(DeleteBehavior.Cascade);
-                entity.HasOne(e => e.Nutriente).WithMany(e => e.RegistrosRefeicaoItemNutriente).HasForeignKey(e => e.NutrienteId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(e => e.Nutriente).WithMany(e => e.RegistrosRefeicaoItemNutriente).HasForeignKey(e => e.NutrienteId).OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<AnaliseImagemRefeicao>(entity =>
             {
                 entity.ToTable("AnaliseImagemRefeicao");
                 entity.Property(e => e.ImagemUrl).HasMaxLength(2048);
+                entity.Property(e => e.ImagemObjeto).HasMaxLength(512);
+                entity.Property(e => e.ImagemContentType).HasMaxLength(32);
+                entity.Property(e => e.HashConteudo).HasMaxLength(64);
+                entity.Property(e => e.CodigoFalha).HasMaxLength(64);
+                entity.Property(e => e.Versao).IsConcurrencyToken();
+                entity.Property(e => e.ReprocessamentosJson).HasDefaultValue("[]").IsRequired();
+                entity.HasIndex(e => new { e.UsuarioId, e.IdRequisicao }).IsUnique().HasFilter("[IdRequisicao] IS NOT NULL");
+                entity.HasIndex(e => new { e.Estado, e.CriadaEmUtc });
+                entity.HasIndex(e => new { e.ExclusaoFotoPendente, e.ProximaLimpezaEmUtc });
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_Estado", "[Estado] IN (1,2,3,4,5,6,7,8)");
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_Tentativas", "[Tentativas] >= 0");
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_ReprocessamentosJson", "ISJSON([ReprocessamentosJson]) = 1");
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_Confirmada", "[Estado] <> 5 OR [RegistroRefeicaoId] IS NOT NULL");
+                entity.HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.NoAction);
                 entity.Property(e => e.DescricaoExtraida).HasMaxLength(1000).IsRequired();
                 entity.Property(e => e.ResultadoJson).IsRequired();
                 entity.Property(e => e.ModeloIA).HasMaxLength(128);
                 entity.Property(e => e.DataAnalise).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.HasIndex(e => new { e.RegistroRefeicaoId, e.DataAnalise });
-                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_NivelConfianca", "[NivelConfianca] >= 0 AND [NivelConfianca] <= 1");
-                entity.HasOne(e => e.RegistroRefeicao).WithMany(e => e.AnalisesImagem).HasForeignKey(e => e.RegistroRefeicaoId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
+                entity.HasOne(e => e.RegistroRefeicao).WithMany(e => e.AnalisesImagem).HasForeignKey(e => e.RegistroRefeicaoId).OnDelete(DeleteBehavior.NoAction);
             });
         }
 

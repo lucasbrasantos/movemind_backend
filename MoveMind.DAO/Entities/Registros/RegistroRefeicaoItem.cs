@@ -20,6 +20,8 @@ namespace MoveMind.DAO.Entities.Registros
         public string FonteDados { get; set; } = "Manual";
         public float? NivelConfianca { get; set; }
         public string? Observacoes { get; set; }
+        // Base historica por 100 g, inclusive para itens manuais sem catalogo.
+        public string? BaseNutricionalJson { get; set; }
 
         public RegistroRefeicao RegistroRefeicao { get; set; } = null!;
         public Alimento? Alimento { get; set; }

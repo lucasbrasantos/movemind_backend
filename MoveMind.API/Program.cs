@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using MoveMind.API.Middleware;
 using MoveMind.API.Util;
+using MoveMind.API.Workers;
 using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.IRepository;
@@ -12,6 +14,7 @@ using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Repository;
 using MoveMind.DAO.Service;
+using MoveMind.Util.Responses;
 using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.MSSqlServer;
@@ -46,11 +49,28 @@ namespace MoveMind.API
 
             builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
             builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
+            builder.Services.Configure<GeminiOptions>(config.GetSection("Gemini"));
+            builder.Services.Configure<SupabaseOptions>(config.GetSection("Supabase"));
+            builder.Services.Configure<AnaliseRefeicaoOptions>(config.GetSection("AnaliseRefeicao"));
 
             var jwtOptions = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
             var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
 
             builder.Services.AddControllers();
+            builder.Services.Configure<ApiBehaviorOptions>(options =>
+            {
+                var respostaPadrao = options.InvalidModelStateResponseFactory;
+                options.InvalidModelStateResponseFactory = context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (!path.StartsWithSegments("/api/v1/alimentos") && !path.StartsWithSegments("/api/v1/me/registros/refeicoes"))
+                        return respostaPadrao(context);
+                    return new BadRequestObjectResult(new ResponseObject<object>
+                    {
+                        IsRequestSuccessful = false, ErrorMessage = "Dados invalidos. Confira os tipos e campos obrigatorios da requisicao."
+                    });
+                };
+            });
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
@@ -126,6 +146,12 @@ namespace MoveMind.API
             builder.Services.AddScoped<IPrioridadesService, PrioridadesService>();
             builder.Services.AddScoped<IRegistroAguaService, RegistroAguaService>();
             builder.Services.AddScoped<IRegistroSonoService, RegistroSonoService>();
+            builder.Services.AddScoped<IAlimentoService, AlimentoService>();
+            builder.Services.AddScoped<IRegistroRefeicaoService, RegistroRefeicaoService>();
+            builder.Services.AddScoped<IAnaliseRefeicaoService, AnaliseRefeicaoService>();
+            builder.Services.AddHttpClient<IImagemRefeicaoStorage, SupabaseImagemRefeicaoStorage>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+            builder.Services.AddHttpClient<IIdentificacaoImagemRefeicaoService, GeminiIdentificacaoImagemRefeicaoService>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+            builder.Services.AddHostedService<AnaliseRefeicaoWorker>();
 
             var app = builder.Build();
 

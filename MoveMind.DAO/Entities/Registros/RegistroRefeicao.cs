@@ -11,6 +11,11 @@ namespace MoveMind.DAO.Entities.Registros
         public string Descricao { get; set; } = string.Empty;
         public string? Categoria { get; set; }
         public string? FotoUrl { get; set; }
+        public string? FotoObjeto { get; set; }
+        public Guid? IdRequisicao { get; set; }
+        public string? HashConteudo { get; set; }
+        public DateTime? ExcluidoEmUtc { get; set; }
+        public Guid Versao { get; set; } = Guid.NewGuid();
         public ClassificacaoRefeicao Classificacao { get; set; } = ClassificacaoRefeicao.NaoClassificada;
         public FonteClassificacao FonteClassificacao { get; set; } = FonteClassificacao.IA;
         public OrigemRegistro OrigemRegistro { get; set; } = OrigemRegistro.Manual;
