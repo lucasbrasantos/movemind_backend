@@ -1,0 +1,217 @@
+# Alimentação: contratos, configuração e operação
+
+Implementado em 07–08/10/2026: foto privada → identificação Gemini → sugestões TBCA → revisão → confirmação → histórico nutricional. O catálogo e os nutrientes vêm do SQL Server; a IA identifica alimentos e estima porções, sem fornecer a composição nutricional. Open Food Facts, medidas domésticas e telas mobile ficam para outra etapa.
+
+## Configuração
+
+As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedores de configuração do ASP.NET Core. As credenciais locais existentes foram preservadas. Valores omitidos usam os defaults das classes em `MoveMind.DAO/Models/API/AlimentacaoOptions.cs`.
+
+```json
+{
+  "Gemini": {
+    "ApiKey": "CHAVE_DO_SERVIDOR",
+    "Model": "gemini-3.8-flash",
+    "TimeoutSegundos": 60
+  },
+  "Supabase": {
+    "Url": "https://SEU_PROJETO.supabase.co",
+    "SecretKey": "CHAVE_SECRETA_DO_SERVIDOR",
+    "Bucket": "movemind-refeicoes",
+    "TimeoutSegundos": 30,
+    "UrlValidadeSegundos": 300
+  },
+  "AnaliseRefeicao": {
+    "IntervaloFilaSegundos": 2,
+    "ProcessamentoLimiteSegundos": 120,
+    "ExpiracaoHoras": 24,
+    "ImagemMaxBytes": 5242880,
+    "ImagemMaxPixels": 32000000
+  }
+}
+```
+
+Também podem ser usados `Gemini__ApiKey`, `Gemini__Model`, `Supabase__Url`, `Supabase__SecretKey` e `Supabase__Bucket` como variáveis de ambiente. O arquivo versionado contém apenas campos vazios para as credenciais Gemini/Supabase; os valores reais da configuração local não integram os commits. No cloud, configurar esses valores e `ConnectionStrings__Development` no ambiente do servidor. LocalDB depende do Windows; outros ambientes precisam de uma instância SQL Server acessível. A Secret Key fica exclusivamente no backend; o mobile recebe URLs temporárias após autorização MoveMind. A chave atual `sb_secret_` usa o header `apikey`; a chave legada JWT usa também `Authorization: Bearer`.
+
+Criar o bucket **privado** `movemind-refeicoes`. O service verifica sua privacidade antes de upload, leitura e assinatura, recusando buckets públicos. A API permite JPEG (`.jpg`/`.jpeg`), PNG e WebP de até 5 MiB, verifica assinatura/estrutura do arquivo e limita dimensões a 32 milhões de pixels por padrão, com até 10000 pixels por lado. `AnaliseRefeicao:ImagemMaxPixels` configura o limite total (entre 1 e 100 milhões). Upload e worker usam o mesmo limite; resolução excedida, conteúdo inválido e MIME divergente retornam mensagens distintas. JPEG deve usar `image/jpeg` no campo multipart. PNG tem validação de CRC dos chunks. Imagens animadas WebP não são aceitas. A validação estrutural não substitui a decodificação feita pelo provedor.
+
+Em 08/10/2026, foi identificado que o asset mobile `healthy-food-2.jpg` é um JPEG válido de 4000 × 6000 (24 megapixels) e 2364267 bytes. O limite anterior de 20 megapixels o rejeitava com uma mensagem genérica de formato. O default foi ajustado para 32 megapixels e as mensagens foram separadas; o asset não foi alterado.
+
+**Evolução proposta, ainda não implementada:** normalizar fotos de celular antes de armazenamento/inferência, com orientação EXIF aplicada, proporção preservada, lado maior inicialmente em 2048 pixels e JPEG com qualidade 85. Não recortar nem ampliar imagens menores; remover metadados desnecessários, incluindo localização. A política de limites de entrada, separada dos limites da imagem processada, e o decoder precisarão ser definidos para fotos de resolução maior, sem simplesmente decodificar imagens gigantes em paralelo. O mobile deverá reduzir antes do upload, e o servidor normalizar de forma consistente para outros clientes. Compressão reduz bytes de rede/storage; custo de inferência também depende da [política de resolução/tokens do Gemini](https://ai.google.dev/gemini-api/docs/media-resolution). As APIs atuais apenas validam/armazenam a imagem recebida.
+
+O Gemini usa REST `POST /v1beta/interactions`, JSON Schema, nível de raciocínio `low` e `store=false`. Base64 existe somente no corpo transitório da chamada; nenhum conteúdo binário/base64 é salvo no SQL Server. Referências: [Interactions API](https://ai.google.dev/gemini-api/docs/interactions-overview), [JSON estruturado](https://ai.google.dev/gemini-api/docs/structured-output), [modelo](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), [chaves Supabase](https://supabase.com/docs/guides/getting-started/api-keys).
+
+Ausência de credenciais não impede a inicialização nem a prévia/confirmação manual. Novo upload retorna 503 quando as integrações não estão configuradas.
+
+## Banco e migration
+
+`20261008023003_CicloAnaliseRefeicoes` foi **gerada pelo CLI oficial do EF Core 8.0.6**, conforme autorização posterior ao plano. O código gerado foi revisado para preencher dados legados antes dos índices, checks e FKs. Foi aplicada somente no `movemind_temp1`.
+
+O preenchimento atribui o proprietário das análises antigas pela refeição e o estado `Confirmada`, preservando URL, confiança e resultado legados. Os detalhes nutricionais ganham nomes/códigos/fonte históricos; a base em gramas é reconstruída do valor consumido registrado, sem consultar os valores atuais do catálogo. Itens legados em outras unidades precisam ser substituídos explicitamente para receber gramas. Não há conversão doméstica implícita. URLs legadas permanecem no banco; o endpoint de foto privada atende novas referências Supabase.
+
+Para aplicar a migration existente, a partir da pasta da solução e conferindo a connection string do ambiente:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update -p MoveMind.DAO -s MoveMind.API -c ApplicationDbContext
+```
+
+O `Program` atual também aplica migrations ao iniciar a API. Em produção, conferir a conexão antes de iniciar. O downgrade bloqueia quando houver registros do novo fluxo que o schema antigo não consegue representar.
+
+Para futuras migrations, gerar pelo tooling oficial do EF Core, usando CLI ou PMC. Não criar o arquivo de migration à mão:
+
+```powershell
+dotnet ef migrations add NomeDaMigration -p MoveMind.DAO -s MoveMind.API -c ApplicationDbContext
+# Equivalente no Package Manager Console:
+Add-Migration NomeDaMigration -Project MoveMind.DAO -StartupProject MoveMind.API -Context ApplicationDbContext
+```
+
+## Catálogo e importação TBCA
+
+O importador fica no repositório privado [movemind-tbca](https://github.com/lucasbrasantos/movemind-tbca/tree/lucas), com checkout local em `C:\tcc\tests\web-scraping-tbca`. `import_tbca_sqlserver.py` usa equivalências explícitas de componente **e unidade**. Lipídios, gordura de adição, açúcar total/adicionado, carboidratos total/disponível e energia kcal/kJ não colidem. Nomes, valores brutos, unidades, traços, fonte e lote continuam nas tabelas de origem.
+
+Reimportar reconcilia os vínculos TBCA do alimento processado; relações canônicas antigas não presentes são desativadas, preservando snapshots e outras fontes. A fonte de açúcar adicionado pode ser vinculada ao nutriente correto sem renomear o nutriente histórico de açúcar total. Relações brutas obsoletas do alimento reimportado são removidas; o payload completo da origem permanece. Erros de um alimento revertem seu savepoint e contadores; o `--dry-run` reverte também fonte/lote e não confirma nenhuma etapa.
+
+Em uma base nova, conferir primeiro `--input alimentos_tbca_top1.jsonl` e a conexão desejada; o input default é o arquivo completo. Em **08/10/2026**, após autorização do usuário, `alimentos_tbca.jsonl` foi importado integralmente **somente no `movemind_temp1`**: 5.869 alimentos, 240.582 relações distintas e 41 componentes/unidades. Foram criados 5.868 alimentos e atualizado o abacate já existente; o lote 2 terminou com status 3 e zero erros. Foi feito backup com checksum antes da carga, seguido de `RESTORE VERIFYONLY`. O banco `movemind` não recebeu a carga.
+
+As 240.855 entradas de componentes no arquivo incluem 273 repetições dentro de oito alimentos; 105 têm valores divergentes. O importador atual consolida a última ocorrência de cada componente/unidade, mantendo todas no `AlimentoFonte.PayloadBruto`. Essa qualidade de entrada precisa de revisão posterior, sem sobrescrever o JSONL ou executar novo scraping nesta entrega. A [auditoria da carga](VALIDACAO-TBCA-2026-10-08.md) registra os códigos afetados e os resultados.
+
+Sugestões são persistidas junto do resultado da análise. Importar mais alimentos não atualiza resultados anteriores: para comparar com o catálogo completo, fazer **novo upload com novo `IdRequisicao`**. GET por ID e GET por requisição recuperam a mesma análise; não executam IA nem refazem a busca. O reprocessamento explícito atende falhas recuperáveis, não análises em `AguardandoConfirmacao`.
+
+Catálogo retorna somente alimentos, fontes e relações ativos da TBCA. Relações cuja referência de origem aponta para outro nutriente canônico são excluídas do resultado, evitando exibir açúcar adicionado como açúcar total durante a reconciliação. Sugestões consideram igualdade normalizada, prefixo e sobreposição dos termos de alimento/preparo, com desempate por nome/ID e até cinco alimentos distintos. Correspondência exata única é uma sugestão, sempre sujeita à revisão.
+
+A implementação atual compara esses termos com **`Alimento.Nome`**, sem usar `Descricao`. Variações de preparo/corte frequentemente estão na descrição da TBCA, e vários IDs compartilham um nome curto. Os 29 cenários executados com o catálogo completo confirmaram candidatos distintos por ID, mas expuseram ambiguidades: arroz cozido pode sugerir farinha, e peito de frango pode sugerir papas. Para revisar uma variante, consultar `GET /api/v1/alimentos/{id}` e conferir `descricao`. Melhorias de busca, comparação, eventual correlação por IA e Open Food Facts aguardam novo planejamento; não foram implementadas nesta entrega.
+
+## Envelope, autenticação e rotas
+
+Rotas usam JWT e o envelope `ResponseObject`: `isRequestSuccessful`, `message`, `errorMessage`, `showSuccessMessage` e `payload`. Identificadores pessoais são filtrados pelo usuário do JWT; IDs de outra conta retornam 404. Caminhos internos, hashes e resultado bruto do provedor não são expostos.
+
+| Método / rota | Contrato |
+|---|---|
+| GET `/api/v1/alimentos` | `Pagina`, `TamanhoPagina`, `Busca`, `OrdenarPor=nome`, `Direcao`; catálogo paginado |
+| GET `/api/v1/alimentos/{id}` | Composição por 100 g, fonte e traços |
+| POST `/api/v1/me/registros/refeicoes/analises` | Multipart: `Imagem` + UUID `IdRequisicao`; 202 |
+| GET `/analises/{id}` | Estado, datas UTC, alimentos detectados, porções, confiança, candidatos e avisos |
+| GET `/analises/requisicoes/{idRequisicao}` | Recuperar upload após resposta perdida |
+| POST `/analises/{id}/reprocessar` | JSON `{ "idRequisicao": "NOVO_UUID" }`; 202 |
+| DELETE `/analises/{id}` | Cancelar análise não confirmada; 204 |
+| GET `/analises/{id}/foto` | URL temporária + `expiraEmUtc` |
+| POST `/previa` | Validar e calcular sem gravar |
+| POST na base | Confirmar refeição manual ou associada a análise; 201, repetição 200 |
+| GET na base | Histórico paginado: `Data` ou intervalo inclusivo `Inicio`/`Fim`, busca/ordenação por data |
+| GET `/{id}` | Detalhes, itens, nutrientes consumidos, totais e `versao` |
+| GET `/requisicoes/{idRequisicao}` | Recuperar confirmação após resposta perdida |
+| PUT `/{id}` | Snapshot completo do formulário, itens existentes com IDs e `versao` |
+| DELETE `/{id}` | Excluir do histórico/resumos e agendar limpeza; 204 |
+| GET `/{id}/foto` | URL temporária para refeição existente |
+| GET `/resumo-diario?data=YYYY-MM-DD` | Quantidade de refeições e totais consumidos no dia |
+
+Os complementos da tabela usam a base **`/api/v1/me/registros/refeicoes`**. Sem filtros de datas, o histórico usa hoje em Brasília. Paginação começa em 1 e aceita até 100 itens; o resultado informa contagens antes de paginar.
+
+O DTO de formulário multipart está em `MoveMind.API/Models/API`, pois `IFormFile` pertence ao transporte HTTP. Os demais DTOs e Options ficam em `MoveMind.DAO/Models/API`. Controllers, services e interfaces seguem a composição atual; o worker fica na API, e os cálculos puros/enums no Util.
+
+## Revisão, prévia e confirmação
+
+Exemplo de confirmação (na prévia, omitir `idRequisicao` e `analiseId`):
+
+```json
+{
+  "idRequisicao": "2c5fb76a-9d2b-43d8-b728-b8a0783fb8b8",
+  "analiseId": 7,
+  "dataHoraRegistro": "2026-10-07T12:00:00",
+  "descricao": "Almoço",
+  "categoria": "Almoço",
+  "observacoes": null,
+  "itens": [
+    { "alimentoId": 1, "gramas": 150 },
+    {
+      "descricao": "Preparação caseira",
+      "gramas": 100,
+      "nutrientesManuaisPor100g": [
+        { "codigo": "ENERGIA_KCAL", "quantidadePor100g": 120 },
+        { "codigo": "PROTEINAS_G", "quantidadePor100g": 4.5 },
+        { "codigo": "SODIO_MG", "possuiTrace": true }
+      ]
+    }
+  ]
+}
+```
+
+`AlimentoId` do exemplo é ilustrativo: buscar o ID real no catálogo. Nutrientes manuais são aceitos apenas sem `AlimentoId`; a descrição é obrigatória nesse caso. O alimento manual não é criado no catálogo global. Sem a lista de nutrientes, a refeição ainda pode ser registrada, com totais incompletos.
+
+| Código manual | Unidade por 100 g |
+|---|---|
+| `ENERGIA_KCAL` | kcal |
+| `CARBOIDRATO_DISPONIVEL_G` | g |
+| `PROTEINAS_G` | g |
+| `GORDURAS_G` | g |
+| `FIBRAS_G` | g |
+| `SODIO_MG` | mg |
+| `ACUCARES_G` | g, açúcar total opcional |
+
+Gramas devem ser positivos, até 100000, com até três casas decimais. Nutrientes manuais devem ser não negativos, até 1000000, com até seis casas; código duplicado/desconhecido é inválido. Um traço deve ter `quantidadePor100g` nula. Descrição/categoria têm até 255 caracteres, observações até 512 e cada refeição aceita entre 1 e 30 itens. Confiança de identificação é nullable entre 0 e 1; gramas estimados também podem ser nulos.
+
+Refeições usam data civil de Brasília, serializada sem `Z`; omissão na criação usa agora e omissão na edição preserva a data anterior. Datas técnicas da análise/assinatura usam UTC com `Z`. O backend normaliza instantes enviados com offset para Brasília e rejeita refeição mais de cinco minutos no futuro.
+
+Confirmar exige análise `AguardandoConfirmacao` ainda não expirada, caso `analiseId` seja informado. O servidor calcula `valor por 100 g × gramas ÷ 100`, grava refeição/itens/snapshots e confirma a análise em um único `SaveChanges` transacional. A origem é `IA` quando vinculada à análise, enquanto a fonte dos nutrientes pode ser `TBCA` ou `Manual`; confiança de importação TBCA não é confiança visual. A classificação permanece `NaoClassificada`.
+
+Detalhes conservam seis casas decimais. Resumos usam duas e `AwayFromZero`. Traços e valores desconhecidos permanecem nulos. Cada total informa `completo`, `possuiTrace`, `itensComInformacao` e `totalItens`; quando somente parte dos itens tem informação, a quantidade é a soma conhecida e `completo=false`. `totaisCompletos` considera os seis nutrientes básicos; açúcar total é opcional. Não somar valores já arredondados do resumo para recomputar o dia.
+
+## Edição e idempotência
+
+Na edição, enviar o formulário completo, `versao` retornada no GET e os IDs dos itens que serão preservados. Item omitido é removido; item novo não tem ID. A versão evita sobrescrever uma edição/exclusão concorrente (409).
+
+Mesmo alimento e nutrientes manuais omitidos mantêm a base histórica. Alteração dos gramas usa essa base; mudança de alimento carrega uma nova composição TBCA. Item preservado sem alteração dos gramas conserva exatamente suas quantidades, inclusive em registros legados. Para trocar a composição manual, enviar explicitamente `nutrientesManuaisPor100g`; lista vazia remove os nutrientes informados.
+
+Gerar e persistir o UUID da operação no cliente **antes** de enviar. Repetir upload/confirmar com a mesma chave e mesmo conteúdo recupera a operação; outra foto/conteúdo com a chave já usada gera 409. A hash considera a data informada e os itens, incluindo sua ordem. Consultas por requisição resolvem resposta perdida sem exigir novo envio. Confirmar uma análise com outra chave após sua confirmação também gera 409.
+
+Refeições excluídas mantêm um tombstone no banco, fora de detalhes/histórico/resumos, para impedir recriação pela mesma chave. A foto é removida em segundo plano; a referência permanece até o Supabase confirmar a exclusão. Repetir DELETE é idempotente. A consulta de foto de refeição excluída retorna 404 imediatamente, mesmo durante falha do storage.
+
+## Estados, fila e falhas
+
+| Valor | Estado | Comportamento |
+|---|---|---|
+| 1 | `RecebendoImagem` | Análise persistida, upload em andamento; worker não infere |
+| 2 | `Pendente` | Upload confirmado; disponível para reserva |
+| 3 | `Processando` | Reservada com token de concorrência; conta tentativa |
+| 4 | `AguardandoConfirmacao` | Resultado validado e candidatos disponíveis |
+| 5 | `Confirmada` | Associada à refeição; foto permanece até excluir a refeição |
+| 6 | `Falhou` | Código seguro de falha e indicação `podeReprocessar` |
+| 7 | `Cancelada` | Resultado atrasado é descartado; limpeza agendada |
+| 8 | `Expirada` | Após 24 horas sem confirmação; limpeza agendada |
+
+Um `BackgroundService` processa uma análise por vez por instância da API, com novos escopos e fila persistida no SQL Server. Um GUID de versão participa do UPDATE de reserva; duas instâncias não processam o mesmo registro. Depois de reiniciar, pendentes continuam; processamento interrompido há mais de 120 segundos vira falha recuperável. Upload interrompido vira falha sem reprocessamento e agenda remoção do objeto potencialmente recebido.
+
+Falhas Gemini não têm retry automático. Para nova tentativa, usar `POST /reprocessar` com novo UUID e a mesma imagem disponível. Repetir esse UUID não cria nova tentativa. Cancelamento, expiração e versão da reserva são verificados antes da IA e antes de salvar seu resultado. Imagem sem alimento pode resultar em lista vazia para revisão/registro manual.
+
+Limpeza é idempotente e retoma após reinício/falha; tentativas de remoção são espaçadas por 120 segundos. Cancelamento/expiração aguardam 120 segundos para evitar corrida com upload em voo; exclusão da refeição agenda limpeza imediata. Logs registram ID, estado, tentativa e código de diagnóstico, sem imagem, chave ou URL assinada.
+
+## Validação da entrega
+
+Executar a partir da solução. Release permite conferir a entrega sem interromper uma instância Debug em uso:
+
+```powershell
+dotnet build MoveMind.sln -c Release --no-restore
+$env:MOVEMIND_SQL_TESTS = "true"
+dotnet test MoveMind.Tests/MoveMind.Tests.csproj -c Release --no-build --no-restore
+```
+
+Os quatro testes SQL são opt-in e verificam exclusivamente `movemind_temp1`; sem a variável são reportados como ignorados. Exigem migrations aplicadas e o abacate TBCA importado. Criam fixtures próprias nesse banco. Testes de provedores usam handlers HTTP falsos, sem chamar Gemini/Supabase nem conter chaves reais.
+
+Importador:
+
+```powershell
+Set-Location C:\tcc\tests\web-scraping-tbca
+py -3 -B -m unittest test_import_tbca_sqlserver -v
+```
+
+Validações realizadas: build sem erros/avisos, 55 testes xUnit com SQL habilitado, quatro testes Python, importação top1/dry-run/reimportação no temp1, compatibilidade de registros legados, Swagger e ciclo HTTP real com Gemini/Supabase. Uma imagem pública de [abacate Hass, Ivar Leidus, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Avocado_Hass_-_single_and_halved.jpg) foi usada como fixture externa, sem adicioná-la aos repositórios. O worker removeu essa foto e foi auditado no SQL e no bucket privado.
+
+Na correção de validação de resolução de 08/10/2026, build Release sem erros/avisos e 60 testes xUnit passaram com SQL habilitado, incluindo cinco novos testes de limites, mensagens de erro e consistência entre upload e worker. O arquivo real `healthy-food-2.jpg` foi validado com o assembly Release: aceito com 32 milhões de pixels e rejeitado por resolução com 20 milhões. A leitura completa do JPEG por um decoder independente também foi conferida; o hash do asset permaneceu igual. Não houve nova chamada Gemini/Supabase nesta correção, nem implementação de redimensionamento/compactação.
+
+Na repetição final, o Gemini respondeu 503 em duas tentativas. A análise manteve a foto e não houve retry automático; uma nova tentativa explícita concluiu o ciclo com sucesso. Também foram conferidos erros HTTP 400 no envelope `ResponseObject` e os schemas de resposta publicados no Swagger. A API usada nesses testes foi encerrada após a auditoria da limpeza.
+
+No fechamento de 08/10/2026, build Release sem erros/avisos, 60 testes xUnit com SQL habilitado e quatro testes Python passaram novamente. A carga completa foi auditada contra o JSONL em todas as relações de origem/canônicas, com unidades, valores, traços, payload e histórico preservados. Foram executadas 29 consultas com os services reais contra o SQL Server, sem nova chamada Gemini/Supabase; o abacate em 150 g manteve 9,315 g de lipídios e quatro traços.
+
+O tooling EF Core também confirmou ausência de alterações de modelo pendentes após a migration. Essa verificação emitiu os avisos existentes de default/sentinel de enums; eles não são erros de build nem exigem uma migration nesta entrega.
+
+Os testes comprovam o fluxo e os contratos. Precisão da estimativa visual de porção exige avaliação com fotos reais variadas; a interface deverá pedir revisão. Melhorias de correspondência e implementação/validação das telas mobile permanecem para as próximas etapas. Não foi executado scraping. A [coleção Postman e seu guia](../postman/README.md) também são versionados neste repositório para uso em outros ambientes.

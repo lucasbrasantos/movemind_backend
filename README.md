@@ -2,6 +2,20 @@
 
 API .NET 8 do MoveMind. `master` é a base; desenvolvimento na `lucas`.
 
+## Alimentação e análise de imagens
+
+Catálogo TBCA, prévia/registro manual, análise assíncrona com Gemini, fotos
+privadas no Supabase, confirmação idempotente, edição, histórico e resumo diário
+estão implementados. Contratos, configuração, migration e operação estão no
+[guia do módulo](docs/ALIMENTACAO-BACKEND.md). Open Food Facts e telas mobile
+ficam para etapas posteriores.
+
+Em 08/10/2026, a carga integral autorizada no `movemind_temp1` disponibilizou
+5.869 alimentos TBCA e 240.582 relações nutricionais distintas. A
+[auditoria](docs/VALIDACAO-TBCA-2026-10-08.md) registra qualidade do JSONL,
+histórico preservado e limitações atuais da busca. O importador/dataset ficam no
+repositório privado [movemind-tbca](https://github.com/lucasbrasantos/movemind-tbca/tree/lucas).
+
 ## Registros de Água/Sono
 
 - Água: GET/POST `/api/v1/me/registros/agua`, PUT/DELETE `/{id}` e
@@ -19,21 +33,29 @@ API .NET 8 do MoveMind. `master` é a base; desenvolvimento na `lucas`.
   devem reler resumos após criação/edição/exclusão, mesmo em registros antigos.
 - Nenhuma alteração de schema/migration foi necessária nesta entrega.
 
-A coleção completa v2.1, sem credenciais, fica fora dos repositórios no ambiente
-Cloud: `/workspace/movemind/postman/MoveMind-v1-Registros-2026-10-07.postman_collection.json`.
-Ela cobre todas as 26 operações atuais (33 requisições/exemplos); importar e
-configurar a URL/token localmente. Não executar escritas/exclusões em uma conta
-pessoal sem conferir os dados.
+A coleção atual é versionada em
+[postman](postman/README.md), incluindo o JSON V2.3 e instruções de teste.
+O arquivo compartilhado local continua em
+`C:\tcc\movemind\postman\MoveMind - API V2.3 Onboarding.postman_collection.json`.
+Ela cobre as 43 operações atuais, com 54 requisições e 30 exemplos salvos,
+incluindo o fluxo de alimentação. O [guia Postman](postman/README.md)
+explica configuração, upload multipart, revisão, idempotência e edição.
 
 ## Validação
 
 ```bash
-dotnet build MoveMind.sln --no-restore
-dotnet test MoveMind.Tests/MoveMind.Tests.csproj --no-restore
+dotnet build MoveMind.sln -c Release --no-restore
+dotnet test MoveMind.Tests/MoveMind.Tests.csproj -c Release --no-build --no-restore
 ```
 
-Em 07/10/2026, build sem warnings/erros e 17 testes passaram. Os testes de
-serviço usam EF InMemory, cobrindo isolamento, filtros/paginação, validações,
-edição/exclusão, meia-noite, sobreposição e resumos ao mudar data/semana.
-Execução HTTP contra SQL Server e importação no aplicativo Postman não foram
-realizadas nesta etapa.
+Em 07/10/2026, a entrega de alimentação passou por build, testes xUnit e Python,
+checks no SQL Server `movemind_temp1` e ciclo HTTP real com Gemini/Supabase.
+Os testes SQL exigem `$env:MOVEMIND_SQL_TESTS="true"`; sem essa variável,
+são reportados como ignorados. Conferir o guia do módulo para resultados,
+fixtures e requisitos. Em 08/10/2026, a coleção Postman foi atualizada e
+conferida com todos os controllers V1, incluindo alimentação e PUT de água.
+No fechamento, build Release sem avisos/erros e 60 testes xUnit passaram com
+SQL habilitado; quatro testes do importador Python também passaram.
+
+Estado e próximas etapas: [planejamento](docs/PLANEJAMENTO-PROJETO.md).
+Registro operacional: [changelog da alimentação](docs/changelogs/0004_backend_2026-10-08_034100_alimentacao-analise-imagens.md).
