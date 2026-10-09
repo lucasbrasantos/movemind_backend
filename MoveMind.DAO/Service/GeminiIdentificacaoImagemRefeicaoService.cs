@@ -2,9 +2,9 @@ using Microsoft.Extensions.Options;
 using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Models.Others;
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace MoveMind.DAO.Service
 {
@@ -24,7 +24,11 @@ namespace MoveMind.DAO.Service
 
         public async Task<IdentificacaoImagemRefeicao> IdentificarAsync(byte[] imagem, string contentType, CancellationToken cancellationToken = default)
         {
-            if (!Configurado) throw new IntegracaoAlimentacaoException("GEMINI_NAO_CONFIGURADO");
+            if (!Configurado) throw GeminiFalhas.Criar("GEMINI_NAO_CONFIGURADO", recuperavel: false);
+            var modelo = NormalizarModelo(_options.Model);
+            //var modelo = "gemini-3.6-flash";
+            //var modelo = "gemini-3.5-flash-lite";
+            var generationConfig = ConfiguracaoGeracao(modelo);
             const string prompt = "Identifique apenas alimentos visiveis nesta foto de refeicao. Responda em portugues brasileiro. " +
                 "Informe nome comum, preparo quando visivel, massa estimada em gramas e confianca entre 0 e 1 por alimento. " +
                 "Massa e confianca devem ser null se nao puder estimar. Uma imagem nao permite medir a massa com precisao: avise sobre estimativas. " +
@@ -41,43 +45,102 @@ namespace MoveMind.DAO.Service
                   "avisos":{"type":"array","maxItems":10,"items":{"type":"string"}}},"required":["alimentos","avisos"]}
                 """);
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://generativelanguage.googleapis.com/v1beta/interactions");
-            request.Headers.Add("x-goog-api-key", _options.ApiKey);
+            if (_options.ApiKey.Any(char.IsControl)) throw GeminiFalhas.Criar("GEMINI_CONFIGURACAO_INVALIDA", modelo, false);
+            request.Headers.Add("x-goog-api-key", _options.ApiKey.Trim());
             request.Content = JsonContent.Create(new
             {
-                model = _options.Model, store = false,
+                model = modelo, store = false,
                 input = new object[] { new { type = "text", text = prompt }, new { type = "image", mime_type = contentType, data = Convert.ToBase64String(imagem) } },
                 response_format = new { type = "text", mime_type = "application/json", schema = schema.RootElement },
-                generation_config = new { thinking_level = "low", thinking_summaries = "none", max_output_tokens = 4096 }
+                generation_config = generationConfig
             });
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_options.TimeoutSegundos, 1, 90)));
+            timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSegundos));
+            int? statusHttpProvedor = null;
             try
             {
                 using var response = await _http.SendAsync(request, timeout.Token);
+                statusHttpProvedor = (int)response.StatusCode;
+                var body = await response.Content.ReadAsStringAsync(timeout.Token);
                 if (!response.IsSuccessStatusCode)
-                    throw new IntegracaoAlimentacaoException(response.StatusCode switch
-                    {
-                        HttpStatusCode.TooManyRequests => "GEMINI_LIMITE",
-                        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "GEMINI_CREDENCIAIS",
-                        _ => "GEMINI_FALHOU"
-                    });
-                using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
-                if (document.RootElement.GetProperty("status").GetString() != "completed")
-                    throw new IntegracaoAlimentacaoException("GEMINI_RESPOSTA_INCOMPLETA");
-                var texto = string.Concat(document.RootElement.GetProperty("steps").EnumerateArray()
-                    .Where(s => s.GetProperty("type").GetString() == "model_output")
-                    .SelectMany(s => s.GetProperty("content").EnumerateArray())
-                    .Where(c => c.GetProperty("type").GetString() == "text").Select(c => c.GetProperty("text").GetString()));
-                return ValidarResultado(texto, _options.Model);
+                    throw GeminiFalhas.Http(response, body, modelo, _options);
+                using var document = JsonDocument.Parse(body);
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) throw GeminiFalhas.Criar("GEMINI_JSON_INVALIDO", modelo, http: (int)response.StatusCode);
+                if (Bloqueado(root)) throw GeminiFalhas.Criar("GEMINI_CONTEUDO_BLOQUEADO", modelo, false, (int)response.StatusCode);
+                if (Texto(root, "status") != "completed")
+                    throw GeminiFalhas.Criar("GEMINI_RESPOSTA_INCOMPLETA", modelo, http: (int)response.StatusCode);
+                if (!root.TryGetProperty("steps", out var steps) || steps.ValueKind != JsonValueKind.Array)
+                    throw GeminiFalhas.Criar("GEMINI_JSON_INVALIDO", modelo, http: (int)response.StatusCode);
+                var texto = string.Concat(steps.EnumerateArray().Where(s => Texto(s, "type") == "model_output")
+                    .SelectMany(s => s.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array
+                        ? content.EnumerateArray().ToArray() : [])
+                    .Where(c => Texto(c, "type") == "text").Select(c => Texto(c, "text")));
+                if (string.IsNullOrWhiteSpace(texto)) throw GeminiFalhas.Criar("GEMINI_RESPOSTA_INCOMPLETA", modelo, http: (int)response.StatusCode);
+                try { return ValidarResultado(texto, modelo); }
+                catch (IntegracaoAlimentacaoException ex) { throw GeminiFalhas.Criar(ex.Codigo, modelo, ex.Recuperavel, (int)response.StatusCode); }
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            { throw new IntegracaoAlimentacaoException("GEMINI_TIMEOUT"); }
-            catch (HttpRequestException) { throw new IntegracaoAlimentacaoException("GEMINI_INDISPONIVEL"); }
+            { throw GeminiFalhas.Criar("GEMINI_TIMEOUT", modelo, http: statusHttpProvedor); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException)
+            { throw GeminiFalhas.Criar("GEMINI_REDE", modelo, http: statusHttpProvedor); }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
-            { throw new IntegracaoAlimentacaoException("GEMINI_JSON_INVALIDO"); }
+            { throw GeminiFalhas.Criar("GEMINI_JSON_INVALIDO", modelo, http: statusHttpProvedor); }
+        }
+
+        private static string NormalizarModelo(string modelo)
+        {
+            var normalizado = modelo.Trim().ToLowerInvariant();
+            if (normalizado.StartsWith("models/", StringComparison.Ordinal)) normalizado = normalizado[7..];
+            if (normalizado.Length > 100 || !Regex.IsMatch(normalizado, @"^gemini-(3([.][0-9]+)?|2[.]5)-(flash|pro)(-[a-z0-9.-]+)?$")
+                || normalizado.Contains("image", StringComparison.Ordinal) || normalizado.Contains("tts", StringComparison.Ordinal)
+                || normalizado.Contains("live", StringComparison.Ordinal) || normalizado.Contains("audio", StringComparison.Ordinal))
+                throw GeminiFalhas.Criar("GEMINI_MODELO_INCOMPATIVEL", recuperavel: false);
+            return normalizado;
+        }
+
+        private Dictionary<string, object> ConfiguracaoGeracao(string modelo)
+        {
+            var level = _options.ThinkingLevel?.Trim().ToLowerInvariant();
+            if (_options.MaxOutputTokens is < 256 or > 16384 || _options.TimeoutSegundos is < 1 or > GeminiOptions.TimeoutMaximoSegundos
+                || !string.IsNullOrEmpty(level) && level is not ("minimal" or "low" or "medium" or "high")
+                || level == "minimal" && (modelo.StartsWith("gemini-2.5-", StringComparison.Ordinal)
+                    || modelo.StartsWith("gemini-3.8-", StringComparison.Ordinal) || modelo.StartsWith("gemini-3.7-", StringComparison.Ordinal)
+                    || modelo.StartsWith("gemini-3.1-pro", StringComparison.Ordinal) || modelo.StartsWith("gemini-3-pro", StringComparison.Ordinal))
+                || level == "medium" && modelo.StartsWith("gemini-3-pro", StringComparison.Ordinal))
+                throw GeminiFalhas.Criar("GEMINI_CONFIGURACAO_INVALIDA", modelo, false);
+            var config = new Dictionary<string, object> { ["thinking_summaries"] = "none", ["max_output_tokens"] = _options.MaxOutputTokens };
+            if (!string.IsNullOrEmpty(level)) config["thinking_level"] = level;
+            return config;
+        }
+
+        private static string? Texto(JsonElement element, string name) => element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        private static bool Bloqueado(JsonElement root)
+        {
+            if (root.ValueKind != JsonValueKind.Object) return false;
+            if (root.TryGetProperty("error", out var error) && Texto(error, "code") == "content_blocked") return true;
+            if (root.TryGetProperty("promptFeedback", out var feedback) && !string.IsNullOrWhiteSpace(Texto(feedback, "blockReason"))) return true;
+            if (root.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
+                foreach (var step in steps.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object))
+                {
+                    var reason = (Texto(step, "finish_reason") ?? Texto(step, "finishReason"))?.ToUpperInvariant();
+                    if (reason is "SAFETY" or "CONTENT_FILTER" or "BLOCKED" or "PROHIBITED_CONTENT") return true;
+                    if (step.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array
+                        && content.EnumerateArray().Any(c => Texto(c, "type") == "refusal")) return true;
+                }
+            return false;
         }
 
         public static IdentificacaoImagemRefeicao ValidarResultado(string json, string modelo)
+        {
+            try { return ValidarJson(json, modelo); }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            { throw new IntegracaoAlimentacaoException("GEMINI_JSON_INVALIDO"); }
+        }
+
+        private static IdentificacaoImagemRefeicao ValidarJson(string json, string modelo)
         {
             using var doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("alimentos", out var alimentos) || alimentos.ValueKind != JsonValueKind.Array

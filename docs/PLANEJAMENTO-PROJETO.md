@@ -23,6 +23,13 @@ documentos acadêmicos e prompts visuais preservam a proposta inicial.
 
 ## Referências atuais
 
+O Developer Playground nutricional também foi implementado e validado
+localmente. O usuário autorizou o commit na branch lucas; fará o push manualmente.
+Hospedado pela própria API em /dev/nutricao/, com flag, autenticação,
+formulários reais, acompanhamento da análise e inspetor HTTP.
+[Guia](PLAYGROUND.md), [validação](VALIDACAO-PLAYGROUND-2026-10-08.md) e
+[contexto para backend + banco no cloud](CONTEXTO-CLOUD-PLAYGROUND.md).
+
 - [Contratos e operação do backend](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/ALIMENTACAO-BACKEND.md).
 - [Auditoria da carga](https://github.com/lucasbrasantos/movemind_backend/blob/lucas/docs/VALIDACAO-TBCA-2026-10-08.md).
 - [Postman](https://github.com/lucasbrasantos/movemind_backend/tree/lucas/postman).
@@ -40,7 +47,8 @@ documentos acadêmicos e prompts visuais preservam a proposta inicial.
 3. Revisar oito alimentos do JSONL com componentes repetidos, incluindo 105
    repetições divergentes. Payload original preservado; valor consolidado é a
    última ocorrência. Não executar nova coleta ou corrigir por inferência.
-4. Planejar developer dashboard/API playground nutricional após este fechamento.
+4. Publicar manualmente o playground entregue e executar apenas backend + banco
+   no cloud. Planejar novos módulos conforme a necessidade.
 5. Avaliar Open Food Facts e eventual correlação por IA, sem substituir nutrientes
    do catálogo por valores inventados silenciosamente.
 6. Definir normalização/redimensionamento de fotos de celulares. Hoje o backend
@@ -61,3 +69,14 @@ JSONL contra as relações SQL e comparação por hash do histórico existente.
 Vinte e nove consultas dos services reais contra o catálogo completo, sem nova
 inferência Gemini. O ciclo real Gemini/Supabase foi validado na entrega anterior.
 Telas de alimentação e sua validação em dispositivo ainda estão pendentes.
+
+A entrega posterior do playground passou por build Release, 63 testes xUnit,
+19 testes JavaScript, ciclo real na interface com Gemini/Supabase/TBCA e revisão
+desktop/móvel em viewports emuladas. Conferir o relatório específico para a falha
+inicial do Gemini, recuperação explícita, limpeza dos dados de QA e limites.
+
+A revisão seguinte adicionou escolha/pré-preenchimento na lista, descrições e
+comparação nutricional por 100 g, busca manual por preparo e painel fixo de
+requisições. Build, 114 testes xUnit, um teste SQL somente leitura e 30 testes
+JavaScript passaram. A interface dessa revisão foi validada com API simulada,
+sem consumir provedores ou gravar novas refeições no banco.

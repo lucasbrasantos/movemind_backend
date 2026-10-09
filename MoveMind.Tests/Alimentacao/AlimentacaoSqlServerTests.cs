@@ -9,6 +9,7 @@ using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Service;
 using MoveMind.Util.Enums;
 using System.Data.Common;
+using System.Text.Json;
 using Xunit;
 
 namespace MoveMind.Tests.Alimentacao;
@@ -62,7 +63,8 @@ public class AlimentacaoSqlServerTests
             Context.Usuarios.Add(usuario); await Context.SaveChangesAsync(); UsuarioId = usuario.Id;
         }
         public AnaliseRefeicaoService Analises(ApplicationDbContext context) => new(context, Fotos, IA, new AlimentoService(context),
-            Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance);
+            Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance,
+            Options.Create(new GeminiOptions { TimeoutSegundos = 60 }), Options.Create(new SupabaseOptions()));
         public RegistroRefeicaoService Refeicoes(ApplicationDbContext context) => new(context, new AlimentoService(context), Fotos);
         public async ValueTask DisposeAsync()
         {
@@ -72,6 +74,52 @@ public class AlimentacaoSqlServerTests
             foreach (var a in analises) { a.Estado = EstadoAnaliseRefeicao.Cancelada; a.ImagemObjeto = null; a.ImagemDisponivel = false; a.Versao = Guid.NewGuid(); }
             await Context.SaveChangesAsync(); await Context.DisposeAsync();
         }
+    }
+
+    [SqlServerFact]
+    public async Task CatalogoEmSqlPermiteCompararNomesRepetidosEBuscarDescricao()
+    {
+        await using var context = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Connection).Options);
+        Assert.Equal("movemind_temp1", context.Database.GetDbConnection().Database);
+        var catalogo = new AlimentoService(context);
+        var arroz = (await catalogo.ListarAsync(new() { Busca = "arroz basmati cozido", TamanhoPagina = 5 })).Data!;
+        Assert.NotEmpty(arroz.Itens);
+        Assert.All(arroz.Itens, item => { Assert.Contains("basmati", item.Descricao!, StringComparison.OrdinalIgnoreCase); Assert.NotEmpty(item.CodigoTBCA!); });
+        var sugestoes = await catalogo.SugerirAsync("arroz", null);
+        Assert.Equal(5, sugestoes.Length); Assert.Equal(5, sugestoes.Select(s => s.Descricao).Distinct().Count());
+        var detalhe = (await catalogo.ObterAsync(arroz.Itens[0].Id)).Data!;
+        Assert.Equal(arroz.Itens[0].CodigoTBCA, detalhe.CodigoTBCA); Assert.NotEmpty(detalhe.Nutrientes);
+        var semSal = (await catalogo.ListarAsync(new() { Busca = "feijao branco cozido azeite sem sal", TamanhoPagina = 100 })).Data!;
+        Assert.Contains(semSal.Itens, item => item.Id == 2276);
+        Assert.DoesNotContain(semSal.Itens, item => item.Id == 2275);
+        var comSal = (await catalogo.ListarAsync(new() { Busca = "feijao branco cozido azeite com sal", TamanhoPagina = 100 })).Data!;
+        Assert.Contains(comSal.Itens, item => item.Id == 2275);
+        Assert.DoesNotContain(comSal.Itens, item => item.Id == 2276);
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    [SqlServerFact]
+    public async Task DiagnosticoGeminiPersisteNoJsonExistenteSemAlterarSchema()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        Assert.False(f.Context.Database.HasPendingModelChanges());
+        var prazo = DateTime.UtcNow.AddMinutes(2);
+        var detalhes = new FalhaAnaliseRefeicaoDTO
+        {
+            Codigo = "GEMINI_INDISPONIVEL", Mensagem = "Serviço indisponível.", AcaoRecomendada = "Aguarde.", Recuperavel = true,
+            StatusHttpProvedor = 503, CodigoProvedor = "service_unavailable", Modelo = "gemini-3.5-flash-lite", TentarNovamenteEmUtc = prazo
+        };
+        var analise = new AnaliseImagemRefeicao
+        {
+            UsuarioId = f.UsuarioId, IdRequisicao = Guid.NewGuid(), Estado = EstadoAnaliseRefeicao.Falhou,
+            CodigoFalha = detalhes.Codigo, FalhaRecuperavel = true, ModeloIA = detalhes.Modelo,
+            ExpiraEmUtc = DateTime.UtcNow.AddHours(24), ResultadoJson = JsonSerializer.Serialize(new { Falha = detalhes })
+        };
+        f.Context.AnalisesImagemRefeicao.Add(analise); await f.Context.SaveChangesAsync(); f.Context.ChangeTracker.Clear();
+        var response = (await f.Analises(f.Context).ObterAsync(f.UsuarioId, analise.Id)).Data!;
+        Assert.Equal(503, response.Falha!.StatusHttpProvedor); Assert.Equal("service_unavailable", response.Falha.CodigoProvedor);
+        Assert.Equal(prazo, response.Falha.TentarNovamenteEmUtc); Assert.Equal("gemini-3.5-flash-lite", response.ModeloIA);
+        Assert.False(response.PodeReprocessar); // Sem foto disponivel; este teste nao coloca trabalho na fila.
     }
 
     [SqlServerFact]

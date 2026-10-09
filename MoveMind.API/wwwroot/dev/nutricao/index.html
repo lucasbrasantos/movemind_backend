@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Nutrição · MoveMind Playground</title>
+  <link rel="stylesheet" href="../shared/css/tokens.css">
+  <link rel="stylesheet" href="../shared/css/playground.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir para o conteúdo</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="MoveMind Playground, início">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22V9l7 10 6-10 6 10 7-10v13" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <span><strong>MoveMind</strong><span class="brand-subtitle">API Playground</span></span>
+    </a>
+    <div class="topbar-context"><span class="badge badge-info">Desenvolvimento</span><span id="api-origin" class="mono muted"></span></div>
+    <div id="session-controls" class="session-controls"></div>
+  </header>
+  <div id="workspace" class="workspace inspector-hidden">
+    <aside class="sidebar" aria-label="Navegação do playground">
+      <div class="module-label">Módulo ativo <strong>Nutrição</strong></div>
+      <nav id="navigation" class="navigation" aria-label="Seções de Nutrição"></nav>
+      <div class="sidebar-footer">
+        <p>Foto, revisão e registro.<br>O contrato real da API, em uma interface.</p>
+        <a href="../../swagger" target="_blank" rel="noopener noreferrer">Abrir Swagger</a>
+        <button id="inspector-toggle" class="button quiet" type="button" aria-expanded="false">Mostrar inspetor HTTP</button>
+      </div>
+    </aside>
+    <main id="main" class="main-content" tabindex="-1"></main>
+    <aside id="inspector" class="inspector panel" aria-label="Inspetor de requisições HTTP"></aside>
+  </div>
+  <aside id="activity" class="activity-panel" aria-label="Status e avisos das requisições"></aside>
+  <dialog id="session-dialog" class="dialog" aria-labelledby="session-dialog-title">
+    <div class="dialog-heading"><div><h2 id="session-dialog-title">Conectar à API</h2><p class="muted">Use sua conta MoveMind ou um JWT existente.</p></div><button id="session-close" class="button quiet" type="button">Fechar</button></div>
+    <div class="segments"><button id="login-tab" class="segment active" type="button" aria-pressed="true">Email e senha</button><button id="token-tab" class="segment" type="button" aria-pressed="false">Colar JWT</button></div>
+    <form id="login-form" class="form-stack">
+      <div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="login-password">Senha</label><input id="login-password" name="senha" type="password" autocomplete="current-password" required></div>
+      <button class="button primary" type="submit">Conectar com minha conta</button>
+    </form>
+    <form id="token-form" class="form-stack" hidden>
+      <div class="field"><label for="login-token">JWT Bearer</label><textarea id="login-token" name="token" rows="5" spellcheck="false" autocomplete="off" required aria-describedby="token-help"></textarea><small id="token-help" class="muted">O token fica somente na memória desta página. Nenhuma chave Gemini ou Supabase é necessária aqui.</small></div>
+      <button class="button primary" type="submit">Validar e conectar sessão</button>
+    </form>
+    <p id="session-error" class="inline-error" role="alert" hidden></p>
+  </dialog>
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <h2 id="confirm-title">Confirmar operação</h2><p id="confirm-description"></p>
+    <div class="actions"><button id="confirm-no" class="button" type="button">Voltar</button><button id="confirm-yes" class="button danger" type="button">Confirmar</button></div>
+  </dialog>
+  <noscript>O playground precisa de JavaScript para executar as requisições.</noscript>
+</body>
+</html>

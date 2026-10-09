@@ -65,11 +65,16 @@ namespace MoveMind.API.Areas.API.V1.Me
 
         [HttpPost("{id:int}/reprocessar")]
         [ProducesResponseType(typeof(ResponseObject<AnaliseRefeicaoResponseDTO>), StatusCodes.Status202Accepted)]
+        [ProducesResponseType(typeof(ResponseObject<AnaliseRefeicaoResponseDTO>), StatusCodes.Status429TooManyRequests)]
         public async Task<IActionResult> Reprocessar(int id, [FromBody] ReprocessarAnaliseRequestDTO request, CancellationToken cancellationToken)
         {
             var usuarioId = this.GetUsuarioId();
             if (!usuarioId.HasValue) return this.CreateResponse(ServiceResult<AnaliseRefeicaoResponseDTO>.Unauthorized("Sessao invalida."));
-            return this.CreateResponse(await _service.ReprocessarAsync(usuarioId.Value, id, request, cancellationToken));
+            var resultado = await _service.ReprocessarAsync(usuarioId.Value, id, request, cancellationToken);
+            if (resultado.StatusCode == 429 && resultado.Data?.Falha?.TentarNovamenteEmUtc is DateTime prazo)
+                Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((prazo - DateTime.UtcNow).TotalSeconds))
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return this.CreateResponse(resultado);
         }
 
         [HttpDelete("{id:int}")]

@@ -40,6 +40,7 @@ public class AlimentacaoTests
         public bool Configurado { get; set; } = true;
         public int Chamadas { get; private set; }
         public string? Falha { get; set; }
+        public IntegracaoAlimentacaoException? FalhaDetalhada { get; set; }
         public TaskCompletionSource? Iniciou { get; set; }
         public TaskCompletionSource? Continuar { get; set; }
         public IdentificacaoImagemRefeicao Resultado { get; set; } = new()
@@ -50,6 +51,7 @@ public class AlimentacaoTests
         {
             Chamadas++; Iniciou?.TrySetResult();
             if (Continuar is not null) await Continuar.Task.WaitAsync(cancellationToken);
+            if (FalhaDetalhada is not null) throw FalhaDetalhada;
             if (Falha is not null) throw new IntegracaoAlimentacaoException(Falha);
             return Resultado;
         }
@@ -69,7 +71,9 @@ public class AlimentacaoTests
             Context = new(Options); Catalogo = new(Context); Refeicoes = new(Context, Catalogo, Fotos); Analises = Service(Context);
         }
         public AnaliseRefeicaoService Service(ApplicationDbContext context) => new(context, Fotos, IA, new AlimentoService(context),
-            Microsoft.Extensions.Options.Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance);
+            Microsoft.Extensions.Options.Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new GeminiOptions { TimeoutSegundos = 60 }),
+            Microsoft.Extensions.Options.Options.Create(new SupabaseOptions()));
         public async Task Seed()
         {
             Context.Usuarios.AddRange(new Usuario { Id = 1, AspNetUserId = "alimentacao-1", NomeCompleto = "Um" }, new Usuario { Id = 2, AspNetUserId = "alimentacao-2", NomeCompleto = "Dois" });
@@ -235,6 +239,55 @@ public class AlimentacaoTests
         Assert.Equal(2, (await f.Context.AnalisesImagemRefeicao.SingleAsync()).Tentativas);
     }
 
+    [Fact]
+    public async Task FalhaDetalhadaPersisteImpedeReenvioPrecoceEMantemIsolamento()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        var prazo = DateTime.UtcNow.AddMinutes(1);
+        f.IA.FalhaDetalhada = new IntegracaoAlimentacaoException("GEMINI_LIMITE", true, new FalhaAnaliseRefeicaoDTO
+        {
+            Codigo = "GEMINI_LIMITE", Mensagem = "Aguarde o provedor.", AcaoRecomendada = "Aguarde e reprocesse.", Recuperavel = true,
+            Modelo = "gemini-3.6-flash", StatusHttpProvedor = 429, CodigoProvedor = "too_many_requests", TentarNovamenteEmUtc = prazo
+        });
+        var analise = (await f.Analises.CriarAsync(1, Guid.NewGuid(), Png, "image/png")).Data!;
+        await f.Analises.ProcessarProximaAsync(); f.Context.ChangeTracker.Clear();
+        var falhou = (await f.Analises.ObterAsync(1, analise.Id)).Data!;
+        Assert.Equal(prazo, falhou.Falha!.TentarNovamenteEmUtc); Assert.Equal(429, falhou.Falha.StatusHttpProvedor);
+        Assert.Equal("gemini-3.6-flash", falhou.ModeloIA); Assert.False(falhou.PodeReprocessar);
+        Assert.Equal(ServiceResultType.NotFound, (await f.Analises.ObterAsync(2, analise.Id)).Type);
+        var requisicao = new ReprocessarAnaliseRequestDTO { IdRequisicao = Guid.NewGuid() };
+        var rejeitado = await f.Analises.ReprocessarAsync(1, analise.Id, requisicao);
+        Assert.Equal(429, rejeitado.StatusCode); Assert.False(rejeitado.Success); Assert.NotNull(rejeitado.Data!.Falha);
+        Assert.False(await f.Analises.ProcessarProximaAsync()); Assert.Equal(1, f.IA.Chamadas);
+        var salvo = await f.Context.AnalisesImagemRefeicao.SingleAsync();
+        Assert.DoesNotContain(requisicao.IdRequisicao.ToString(), salvo.ReprocessamentosJson);
+        var resultado = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonObject>(salvo.ResultadoJson)!;
+        resultado["Falha"]!["TentarNovamenteEmUtc"] = DateTime.UtcNow.AddSeconds(-1);
+        salvo.ResultadoJson = resultado.ToJsonString(); await f.Context.SaveChangesAsync();
+        f.IA.FalhaDetalhada = null;
+        Assert.True((await f.Analises.ReprocessarAsync(1, analise.Id, requisicao)).Success);
+        Assert.True((await f.Analises.ReprocessarAsync(1, analise.Id, requisicao)).Success);
+        await f.Analises.ProcessarProximaAsync();
+        var sucesso = (await f.Analises.ObterAsync(1, analise.Id)).Data!;
+        Assert.Equal(EstadoAnaliseRefeicao.AguardandoConfirmacao, sucesso.Estado); Assert.Null(sucesso.Falha); Assert.Equal(2, f.IA.Chamadas);
+    }
+
+    [Fact]
+    public async Task CredencialInvalidaNaoPermiteReprocessarERespostaLegadaGanhaMensagem()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        f.IA.FalhaDetalhada = new IntegracaoAlimentacaoException("GEMINI_CREDENCIAIS", false);
+        var analise = (await f.Analises.CriarAsync(1, Guid.NewGuid(), Png, "image/png")).Data!;
+        await f.Analises.ProcessarProximaAsync();
+        var falhou = (await f.Analises.ObterAsync(1, analise.Id)).Data!;
+        Assert.False(falhou.PodeReprocessar); Assert.NotEmpty(falhou.Falha!.Mensagem);
+        var salvo = await f.Context.AnalisesImagemRefeicao.SingleAsync(); salvo.ResultadoJson = string.Empty;
+        await f.Context.SaveChangesAsync();
+        var legado = (await f.Analises.ObterAsync(1, analise.Id)).Data!;
+        Assert.NotEmpty(legado.Falha!.AcaoRecomendada); Assert.Null(legado.Falha.StatusHttpProvedor);
+        Assert.Equal(ServiceResultType.Conflict, (await f.Analises.ReprocessarAsync(1, analise.Id, new() { IdRequisicao = Guid.NewGuid() })).Type);
+    }
+
     [Theory]
     [InlineData(false)] [InlineData(true)]
     public async Task ResultadoTardioNaoReabreAnaliseCanceladaOuExpirada(bool expirar)
@@ -298,5 +351,52 @@ public class AlimentacaoTests
         await f.Context.SaveChangesAsync(); var sugestoes = await f.Catalogo.SugerirAsync("abacate", null);
         Assert.Equal(5, sugestoes.Length); Assert.True(sugestoes[0].CorrespondenciaExata); Assert.Equal("Abacate", sugestoes[0].Nome);
         Assert.Equal(5, sugestoes.Select(s => s.Id).Distinct().Count()); Assert.Empty(await f.Catalogo.SugerirAsync("feijoada", null));
+    }
+
+    [Fact]
+    public async Task NomesCurtosIguaisExibemDescricaoECodigoEPermitemBuscarPreparo()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        var fonte = await f.Context.Fontes.SingleAsync(); var lote = await f.Context.ImportacoesLote.SingleAsync();
+        foreach (var (descricao, codigo) in new[] { ("Arroz, farinha, Brasil", "FARINHA"), ("Arroz, integral, cozido, c/óleo, s/ sal", "INTEGRAL"),
+            ("Arroz, integral, cozido, c/óleo, c/sal", "INTEGRAL_SAL") })
+            f.Context.AlimentosFonte.Add(new AlimentoFonte
+            {
+                Alimento = new Alimento { Nome = "Arroz", Descricao = descricao }, Fonte = fonte, ImportacaoLote = lote,
+                CodigoExterno = codigo, HashOrigem = codigo, PayloadBruto = "{}"
+            });
+        await f.Context.SaveChangesAsync();
+        var sugestoes = await f.Catalogo.SugerirAsync("arroz", "cozido");
+        Assert.Equal(3, sugestoes.Length); Assert.Equal(3, sugestoes.Select(s => s.Descricao).Distinct().Count());
+        Assert.All(sugestoes, s => Assert.NotEmpty(s.CodigoTBCA!));
+        var busca = await f.Catalogo.ListarAsync(new() { Busca = "arroz integral cozido sem sal", Pagina = 1, TamanhoPagina = 5 });
+        var item = Assert.Single(busca.Data!.Itens); Assert.Equal("INTEGRAL", item.CodigoTBCA);
+        Assert.Equal("Arroz, integral, cozido, c/óleo, s/ sal", item.Descricao);
+        Assert.Equal(item.Descricao, (await f.Catalogo.ObterAsync(item.Id)).Data!.Descricao);
+        var comSal = await f.Catalogo.ListarAsync(new() { Busca = "arroz integral com sal", Pagina = 1, TamanhoPagina = 5 });
+        Assert.Equal("INTEGRAL_SAL", Assert.Single(comSal.Data!.Itens).CodigoTBCA);
+        var abreviado = await f.Catalogo.ListarAsync(new() { Busca = "arroz integral s/sal", Pagina = 1, TamanhoPagina = 5 });
+        Assert.Equal(item.Id, Assert.Single(abreviado.Data!.Itens).Id);
+    }
+
+    [Fact]
+    public async Task ManutencaoRespeitaTimeoutDe180SegundosAntesDeRecuperarTrabalho()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        var id = (await f.Analises.CriarAsync(1, Guid.NewGuid(), Png, "image/png")).Data!.Id;
+        var row = await f.Context.AnalisesImagemRefeicao.SingleAsync();
+        row.Estado = EstadoAnaliseRefeicao.Processando; row.IniciadaEmUtc = DateTime.UtcNow.AddSeconds(-200);
+        await f.Context.SaveChangesAsync(); f.Context.ChangeTracker.Clear();
+        var service = new AnaliseRefeicaoService(f.Context, f.Fotos, f.IA, f.Catalogo,
+            Microsoft.Extensions.Options.Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new GeminiOptions { TimeoutSegundos = 180 }),
+            Microsoft.Extensions.Options.Options.Create(new SupabaseOptions { TimeoutSegundos = 30 }));
+        await service.ManutencaoAsync();
+        Assert.Equal(EstadoAnaliseRefeicao.Processando, (await service.ObterAsync(1, id)).Data!.Estado);
+        row = await f.Context.AnalisesImagemRefeicao.SingleAsync(); row.IniciadaEmUtc = DateTime.UtcNow.AddSeconds(-245);
+        await f.Context.SaveChangesAsync(); f.Context.ChangeTracker.Clear();
+        await service.ManutencaoAsync();
+        Assert.Equal("PROCESSAMENTO_INTERROMPIDO", (await service.ObterAsync(1, id)).Data!.CodigoFalha);
+        Assert.Equal(0, f.IA.Chamadas);
     }
 }

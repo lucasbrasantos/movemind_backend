@@ -57,7 +57,7 @@ public class IntegracoesAlimentacaoTests
     [Theory]
     [InlineData(429, "GEMINI_LIMITE")]
     [InlineData(403, "GEMINI_CREDENCIAIS")]
-    [InlineData(503, "GEMINI_FALHOU")]
+    [InlineData(503, "GEMINI_INDISPONIVEL")]
     public async Task GeminiFalhasSaoSegurasESemRetry(int status, string codigo)
     {
         var calls = 0;

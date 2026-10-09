@@ -7,13 +7,14 @@ namespace MoveMind.DAO.Models.API
     {
         public int Id { get; set; }
         public string Nome { get; set; } = string.Empty;
+        public string? Descricao { get; set; }
+        public string? CodigoTBCA { get; set; }
         public string? Categoria { get; set; }
         public string Fonte { get; set; } = "TBCA";
     }
 
     public class AlimentoResponseDTO : AlimentoResumoDTO
     {
-        public string? Descricao { get; set; }
         public decimal BaseQuantidade { get; set; } = 100m;
         public string BaseUnidade { get; set; } = "g";
         public NutrienteBase[] Nutrientes { get; set; } = [];
@@ -46,9 +47,23 @@ namespace MoveMind.DAO.Models.API
         public DateTime? ExpiraEmUtc { get; set; }
         public int? RegistroRefeicaoId { get; set; }
         public string? CodigoFalha { get; set; }
+        public string? ModeloIA { get; set; }
+        public FalhaAnaliseRefeicaoDTO? Falha { get; set; }
         public bool PodeReprocessar { get; set; }
         public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
         public string[] Avisos { get; set; } = [];
+    }
+
+    public class FalhaAnaliseRefeicaoDTO
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Mensagem { get; set; } = string.Empty;
+        public string AcaoRecomendada { get; set; } = string.Empty;
+        public int? StatusHttpProvedor { get; set; }
+        public string? CodigoProvedor { get; set; }
+        public string? Modelo { get; set; }
+        public bool Recuperavel { get; set; }
+        public DateTime? TentarNovamenteEmUtc { get; set; }
     }
 
     public class ReprocessarAnaliseRequestDTO

@@ -2,9 +2,14 @@ namespace MoveMind.DAO.Models.API
 {
     public class GeminiOptions
     {
+        public const int TimeoutMaximoSegundos = 300;
         public string ApiKey { get; set; } = string.Empty;
         public string Model { get; set; } = "gemini-3.8-flash";
-        public int TimeoutSegundos { get; set; } = 60;
+        public int TimeoutSegundos { get; set; } = 180;
+        public string? ThinkingLevel { get; set; } = "low";
+        public int MaxOutputTokens { get; set; } = 4096;
+        public int EsperaLimiteSegundos { get; set; } = 60;
+        public int EsperaIndisponibilidadeSegundos { get; set; } = 15;
     }
 
     public class SupabaseOptions

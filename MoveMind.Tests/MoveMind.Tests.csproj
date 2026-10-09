@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MoveMind.DAO\MoveMind.DAO.csproj" />
+    <ProjectReference Include="..\MoveMind.API\MoveMind.API.csproj" />
   </ItemGroup>
 </Project>

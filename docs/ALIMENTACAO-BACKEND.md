@@ -4,6 +4,10 @@ Implementado em 07–08/10/2026: foto privada → identificação Gemini → sug
 
 ## Configuração
 
+O fluxo também pode ser testado no [Developer Playground](PLAYGROUND.md),
+em /dev/nutricao/, servido pela própria API quando habilitado. Ele usa
+exatamente estes contratos, com confirmação humana e inspetor HTTP.
+
 As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedores de configuração do ASP.NET Core. As credenciais locais existentes foram preservadas. Valores omitidos usam os defaults das classes em `MoveMind.DAO/Models/API/AlimentacaoOptions.cs`.
 
 ```json
@@ -11,7 +15,11 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
   "Gemini": {
     "ApiKey": "CHAVE_DO_SERVIDOR",
     "Model": "gemini-3.8-flash",
-    "TimeoutSegundos": 60
+    "TimeoutSegundos": 180,
+    "ThinkingLevel": "low",
+    "MaxOutputTokens": 4096,
+    "EsperaLimiteSegundos": 60,
+    "EsperaIndisponibilidadeSegundos": 15
   },
   "Supabase": {
     "Url": "https://SEU_PROJETO.supabase.co",
@@ -31,6 +39,8 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
 ```
 
 Também podem ser usados `Gemini__ApiKey`, `Gemini__Model`, `Supabase__Url`, `Supabase__SecretKey` e `Supabase__Bucket` como variáveis de ambiente. O arquivo versionado contém apenas campos vazios para as credenciais Gemini/Supabase; os valores reais da configuração local não integram os commits. No cloud, configurar esses valores e `ConnectionStrings__Development` no ambiente do servidor. LocalDB depende do Windows; outros ambientes precisam de uma instância SQL Server acessível. A Secret Key fica exclusivamente no backend; o mobile recebe URLs temporárias após autorização MoveMind. A chave atual `sb_secret_` usa o header `apikey`; a chave legada JWT usa também `Authorization: Bearer`.
+
+`Gemini:TimeoutSegundos` aceita de 1 a 300 segundos, com default de 180 quando omitido. Um valor explícito no ambiente/appsettings prevalece. A recuperação de processamento usa o maior prazo entre `AnaliseRefeicao:ProcessamentoLimiteSegundos` (mínimo 120) e a soma dos timeouts Gemini + Supabase + 30 segundos; com 180 e 30, espera ao menos 240 segundos. Isso evita recuperar uma análise cuja chamada ainda está dentro do timeout permitido. A configuração local e suas credenciais não são sobrescritas ao alterar esses defaults.
 
 Criar o bucket **privado** `movemind-refeicoes`. O service verifica sua privacidade antes de upload, leitura e assinatura, recusando buckets públicos. A API permite JPEG (`.jpg`/`.jpeg`), PNG e WebP de até 5 MiB, verifica assinatura/estrutura do arquivo e limita dimensões a 32 milhões de pixels por padrão, com até 10000 pixels por lado. `AnaliseRefeicao:ImagemMaxPixels` configura o limite total (entre 1 e 100 milhões). Upload e worker usam o mesmo limite; resolução excedida, conteúdo inválido e MIME divergente retornam mensagens distintas. JPEG deve usar `image/jpeg` no campo multipart. PNG tem validação de CRC dos chunks. Imagens animadas WebP não são aceitas. A validação estrutural não substitui a decodificação feita pelo provedor.
 
@@ -79,7 +89,9 @@ Sugestões são persistidas junto do resultado da análise. Importar mais alimen
 
 Catálogo retorna somente alimentos, fontes e relações ativos da TBCA. Relações cuja referência de origem aponta para outro nutriente canônico são excluídas do resultado, evitando exibir açúcar adicionado como açúcar total durante a reconciliação. Sugestões consideram igualdade normalizada, prefixo e sobreposição dos termos de alimento/preparo, com desempate por nome/ID e até cinco alimentos distintos. Correspondência exata única é uma sugestão, sempre sujeita à revisão.
 
-A implementação atual compara esses termos com **`Alimento.Nome`**, sem usar `Descricao`. Variações de preparo/corte frequentemente estão na descrição da TBCA, e vários IDs compartilham um nome curto. Os 29 cenários executados com o catálogo completo confirmaram candidatos distintos por ID, mas expuseram ambiguidades: arroz cozido pode sugerir farinha, e peito de frango pode sugerir papas. Para revisar uma variante, consultar `GET /api/v1/alimentos/{id}` e conferir `descricao`. Melhorias de busca, comparação, eventual correlação por IA e Open Food Facts aguardam novo planejamento; não foram implementadas nesta entrega.
+O ranking automático continua comparando esses termos com **`Alimento.Nome`**. Variações de preparo/corte frequentemente estão na descrição da TBCA, e vários IDs compartilham um nome curto. Os 29 cenários executados com o catálogo completo confirmaram candidatos distintos por ID, mas expuseram ambiguidades: arroz cozido pode sugerir farinha, e peito de frango pode sugerir papas. Uma sugestão continua exigindo revisão; não foi adicionada correlação por IA nem Open Food Facts.
+
+A listagem e as novas sugestões também retornam `descricao` e `codigoTBCA`, sem remover campos anteriores. A busca manual (`GET /api/v1/alimentos?Busca=...`) considera nome **e descrição**, com acentos normalizados, e aceita `c/`/`s/` como `com`/`sem`. O playground consulta os detalhes nutricionais por ID, inclusive para sugestões antigas, e exibe o preparo completo e comparação por 100 g. A escolha ocorre diretamente na lista; pré-preencher preserva as escolhas anteriores e ainda exige confirmação final. Isso melhora a revisão sem alterar o ranking nem recalcular resultados antigos.
 
 ## Envelope, autenticação e rotas
 
@@ -179,9 +191,25 @@ Refeições excluídas mantêm um tombstone no banco, fora de detalhes/históric
 | 7 | `Cancelada` | Resultado atrasado é descartado; limpeza agendada |
 | 8 | `Expirada` | Após 24 horas sem confirmação; limpeza agendada |
 
-Um `BackgroundService` processa uma análise por vez por instância da API, com novos escopos e fila persistida no SQL Server. Um GUID de versão participa do UPDATE de reserva; duas instâncias não processam o mesmo registro. Depois de reiniciar, pendentes continuam; processamento interrompido há mais de 120 segundos vira falha recuperável. Upload interrompido vira falha sem reprocessamento e agenda remoção do objeto potencialmente recebido.
+Um `BackgroundService` processa uma análise por vez por instância da API, com novos escopos e fila persistida no SQL Server. Um GUID de versão participa do UPDATE de reserva; duas instâncias não processam o mesmo registro. Depois de reiniciar, pendentes continuam; processamento interrompido além do prazo efetivo descrito na configuração vira falha recuperável. Upload interrompido vira falha sem reprocessamento e agenda remoção do objeto potencialmente recebido.
 
 Falhas Gemini não têm retry automático. Para nova tentativa, usar `POST /reprocessar` com novo UUID e a mesma imagem disponível. Repetir esse UUID não cria nova tentativa. Cancelamento, expiração e versão da reserva são verificados antes da IA e antes de salvar seu resultado. Imagem sem alimento pode resultar em lista vazia para revisão/registro manual.
+
+O GET da análise agora inclui `modeloIA` e `falha`, com mensagem, ação recomendada,
+status HTTP/código seguro do provedor, recuperabilidade e `tentarNovamenteEmUtc`.
+HTTP 503 vira `GEMINI_INDISPONIVEL`; 429 distingue limitação temporária, cota diária
+e cota indisponível quando a resposta permite identificar. Também são tratados
+credenciais, saldo/faturamento, modelo/parâmetros, rede, timeout, bloqueio e resposta
+inválida/incompleta. `Retry-After` e `google.rpc.RetryInfo` são respeitados; enquanto
+o prazo não chega, `podeReprocessar=false` e um POST antecipado retorna 429 com
+`Retry-After` e diagnóstico no envelope. O UUID recusado não é consumido.
+
+Diagnósticos são persistidos no `ResultadoJson` existente, sem migration. Corpos
+brutos do provedor não são publicados nem registrados em log. Análises antigas
+ganham mensagens pelo código preservado; não é possível recuperar o status ou
+prazo que foi descartado antes desta alteração. O registro manual continua
+disponível. Configuração, modelos e pesquisa de monitoramento administrativo em
+[Gemini: diagnóstico e cotas](GEMINI-DIAGNOSTICO-E-COTAS.md).
 
 Limpeza é idempotente e retoma após reinício/falha; tentativas de remoção são espaçadas por 120 segundos. Cancelamento/expiração aguardam 120 segundos para evitar corrida com upload em voo; exclusão da refeição agenda limpeza imediata. Logs registram ID, estado, tentativa e código de diagnóstico, sem imagem, chave ou URL assinada.
 

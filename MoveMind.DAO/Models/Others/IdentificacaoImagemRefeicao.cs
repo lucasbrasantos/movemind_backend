@@ -1,3 +1,5 @@
+using MoveMind.DAO.Models.API;
+
 namespace MoveMind.DAO.Models.Others
 {
     public class IdentificacaoAlimentoImagem
@@ -19,11 +21,13 @@ namespace MoveMind.DAO.Models.Others
     {
         public string Codigo { get; }
         public bool Recuperavel { get; }
+        public FalhaAnaliseRefeicaoDTO? Detalhes { get; }
 
-        public IntegracaoAlimentacaoException(string codigo, bool recuperavel = true) : base(codigo)
+        public IntegracaoAlimentacaoException(string codigo, bool recuperavel = true, FalhaAnaliseRefeicaoDTO? detalhes = null) : base(codigo)
         {
             Codigo = codigo;
             Recuperavel = recuperavel;
+            Detalhes = detalhes;
         }
     }
 }

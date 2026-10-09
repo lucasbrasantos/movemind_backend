@@ -23,7 +23,8 @@ public class ValidacaoImagemRefeicaoTests
     ];
 
     private static AnaliseRefeicaoService Service(AlimentacaoTests.Fixture f, int pixels) => new(f.Context, f.Fotos, f.IA, f.Catalogo,
-        Options.Create(new AnaliseRefeicaoOptions { ImagemMaxPixels = pixels }), NullLogger<AnaliseRefeicaoService>.Instance);
+        Options.Create(new AnaliseRefeicaoOptions { ImagemMaxPixels = pixels }), NullLogger<AnaliseRefeicaoService>.Instance,
+        Options.Create(new GeminiOptions { TimeoutSegundos = 60 }), Options.Create(new SupabaseOptions()));
 
     [Fact]
     public void Jpeg24MegapixelsAceitoNoPadraoELimitesPermanecemAplicados()

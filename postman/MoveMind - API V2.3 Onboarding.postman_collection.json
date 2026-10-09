@@ -1648,7 +1648,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": []\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": null,\n    \"falha\": null\n  }\n}"
                 }
               ]
             },
@@ -1712,7 +1712,7 @@
                     "{{analiseId}}"
                   ]
                 },
-                "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático."
+                "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
               },
               "response": [
                 {
@@ -1735,7 +1735,7 @@
                         "{{analiseId}}"
                       ]
                     },
-                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático."
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
                   },
                   "status": "OK",
                   "code": 200,
@@ -1747,7 +1747,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": []\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": null,\n    \"falha\": null\n  }\n}"
                 },
                 {
                   "name": "Aguardando revisão (ilustrativo)",
@@ -1769,7 +1769,7 @@
                         "{{analiseId}}"
                       ]
                     },
-                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático."
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
                   },
                   "status": "OK",
                   "code": 200,
@@ -1781,7 +1781,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 4,\n    \"estadoNome\": \"AguardandoConfirmacao\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": \"2026-10-08T15:00:02Z\",\n    \"finalizadaEmUtc\": \"2026-10-08T15:00:10Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [\n      {\n        \"nome\": \"Abacate\",\n        \"preparo\": \"in natura\",\n        \"gramasEstimados\": 150,\n        \"confianca\": 0.93,\n        \"alimentoSugeridoId\": 1,\n        \"sugestoes\": [\n          {\n            \"id\": 1,\n            \"nome\": \"Abacate\",\n            \"categoria\": \"Frutas e derivados\",\n            \"fonte\": \"TBCA\",\n            \"correspondenciaExata\": true\n          }\n        ]\n      }\n    ],\n    \"avisos\": [\n      \"A porção em gramas é estimada pela foto. Revise antes de confirmar.\"\n    ]\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 4,\n    \"estadoNome\": \"AguardandoConfirmacao\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": \"2026-10-08T15:00:02Z\",\n    \"finalizadaEmUtc\": \"2026-10-08T15:00:10Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [\n      {\n        \"nome\": \"Abacate\",\n        \"preparo\": \"in natura\",\n        \"gramasEstimados\": 150,\n        \"confianca\": 0.93,\n        \"alimentoSugeridoId\": 1,\n        \"sugestoes\": [\n          {\n            \"id\": 1,\n            \"nome\": \"Abacate\",\n            \"categoria\": \"Frutas e derivados\",\n            \"fonte\": \"TBCA\",\n            \"correspondenciaExata\": true\n          }\n        ]\n      }\n    ],\n    \"avisos\": [\n      \"A porção em gramas é estimada pela foto. Revise antes de confirmar.\"\n    ],\n    \"modeloIA\": \"gemini-3.5-flash-lite\",\n    \"falha\": null\n  }\n}"
                 },
                 {
                   "name": "Falha recuperável (ilustrativo)",
@@ -1803,7 +1803,7 @@
                         "{{analiseId}}"
                       ]
                     },
-                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático."
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
                   },
                   "status": "OK",
                   "code": 200,
@@ -1815,7 +1815,143 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_LIMITE\",\n    \"podeReprocessar\": true,\n    \"alimentos\": [],\n    \"avisos\": []\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_LIMITE\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.6-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_LIMITE\",\n      \"mensagem\": \"O Gemini limitou temporariamente as requisições deste projeto/modelo.\",\n      \"acaoRecomendada\": \"Aguarde o prazo indicado e solicite uma nova tentativa. Confira RPM e TPM no Google AI Studio.\",\n      \"statusHttpProvedor\": 429,\n      \"codigoProvedor\": \"too_many_requests\",\n      \"modelo\": \"gemini-3.6-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": \"2026-10-08T15:01:30Z\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "503 Gemini indisponível (ilustrativo)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/{{analiseId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "me",
+                        "registros",
+                        "refeicoes",
+                        "analises",
+                        "{{analiseId}}"
+                      ]
+                    },
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_INDISPONIVEL\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.8-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_INDISPONIVEL\",\n      \"mensagem\": \"O serviço Gemini está temporariamente indisponível ou sobrecarregado.\",\n      \"acaoRecomendada\": \"Aguarde e solicite uma nova tentativa.\",\n      \"statusHttpProvedor\": 503,\n      \"codigoProvedor\": \"service_unavailable\",\n      \"modelo\": \"gemini-3.8-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": \"2026-10-08T15:01:30Z\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "429 Cota diária esgotada (ilustrativo)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/{{analiseId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "me",
+                        "registros",
+                        "refeicoes",
+                        "analises",
+                        "{{analiseId}}"
+                      ]
+                    },
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_COTA_DIARIA\",\n    \"podeReprocessar\": true,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.8-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_COTA_DIARIA\",\n      \"mensagem\": \"A cota diária do Gemini foi atingida.\",\n      \"acaoRecomendada\": \"Confira a cota do projeto e aguarde sua renovação.\",\n      \"statusHttpProvedor\": 429,\n      \"codigoProvedor\": \"quota_exceeded\",\n      \"modelo\": \"gemini-3.8-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": null\n    }\n  }\n}"
+                },
+                {
+                  "name": "402 Saldo esgotado (ilustrativo)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/{{analiseId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "me",
+                        "registros",
+                        "refeicoes",
+                        "analises",
+                        "{{analiseId}}"
+                      ]
+                    },
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_SALDO_ESGOTADO\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.8-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_SALDO_ESGOTADO\",\n      \"mensagem\": \"O saldo pré-pago do projeto Gemini foi esgotado.\",\n      \"acaoRecomendada\": \"Corrija o faturamento antes de uma nova análise.\",\n      \"statusHttpProvedor\": 402,\n      \"codigoProvedor\": \"payment_required\",\n      \"modelo\": \"gemini-3.8-flash\",\n      \"recuperavel\": false,\n      \"tentarNovamenteEmUtc\": null\n    }\n  }\n}"
+                },
+                {
+                  "name": "403 Credenciais recusadas (ilustrativo)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/{{analiseId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "me",
+                        "registros",
+                        "refeicoes",
+                        "analises",
+                        "{{analiseId}}"
+                      ]
+                    },
+                    "description": "Repita este GET manualmente até AguardandoConfirmacao. Confira nomes, gramasEstimados, confiança 0–1 e candidatos. AlimentoId e porção final são revisados por você. Falhou/podeReprocessar permite a rota de nova tentativa; nenhum retry é automático. O GET responde 200 mesmo quando a análise falhou; o HTTP do Gemini aparece em payload.falha.statusHttpProvedor. Confira mensagem, ação, modelo e tentarNovamenteEmUtc. Durante a espera podeReprocessar=false; consultar não refaz a inferência."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_CREDENCIAIS\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.8-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_CREDENCIAIS\",\n      \"mensagem\": \"O Gemini recusou as credenciais ou as permissões do projeto.\",\n      \"acaoRecomendada\": \"Confira a chave no servidor; depois envie uma nova análise.\",\n      \"statusHttpProvedor\": 403,\n      \"codigoProvedor\": \"permission_denied\",\n      \"modelo\": \"gemini-3.8-flash\",\n      \"recuperavel\": false,\n      \"tentarNovamenteEmUtc\": null\n    }\n  }\n}"
                 }
               ]
             },
@@ -1916,7 +2052,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 4,\n    \"estadoNome\": \"AguardandoConfirmacao\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": \"2026-10-08T15:00:02Z\",\n    \"finalizadaEmUtc\": \"2026-10-08T15:00:10Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [\n      {\n        \"nome\": \"Abacate\",\n        \"preparo\": \"in natura\",\n        \"gramasEstimados\": 150,\n        \"confianca\": 0.93,\n        \"alimentoSugeridoId\": 1,\n        \"sugestoes\": [\n          {\n            \"id\": 1,\n            \"nome\": \"Abacate\",\n            \"categoria\": \"Frutas e derivados\",\n            \"fonte\": \"TBCA\",\n            \"correspondenciaExata\": true\n          }\n        ]\n      }\n    ],\n    \"avisos\": [\n      \"A porção em gramas é estimada pela foto. Revise antes de confirmar.\"\n    ]\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 4,\n    \"estadoNome\": \"AguardandoConfirmacao\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": \"2026-10-08T15:00:02Z\",\n    \"finalizadaEmUtc\": \"2026-10-08T15:00:10Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [\n      {\n        \"nome\": \"Abacate\",\n        \"preparo\": \"in natura\",\n        \"gramasEstimados\": 150,\n        \"confianca\": 0.93,\n        \"alimentoSugeridoId\": 1,\n        \"sugestoes\": [\n          {\n            \"id\": 1,\n            \"nome\": \"Abacate\",\n            \"categoria\": \"Frutas e derivados\",\n            \"fonte\": \"TBCA\",\n            \"correspondenciaExata\": true\n          }\n        ]\n      }\n    ],\n    \"avisos\": [\n      \"A porção em gramas é estimada pela foto. Revise antes de confirmar.\"\n    ],\n    \"modeloIA\": \"gemini-3.5-flash-lite\",\n    \"falha\": null\n  }\n}"
                 }
               ]
             },
@@ -3618,7 +3754,7 @@
                     "reprocessar"
                   ]
                 },
-                "description": "Consulte o estado antes. Só envie quando Falhou e podeReprocessar=true. Usa a mesma foto privada; UUID novo para outra tentativa, UUID igual para repetir a mesma operação. Não há retry automático.",
+                "description": "Consulte o estado antes. Só envie quando Falhou e podeReprocessar=true. Usa a mesma foto privada; UUID novo para outra tentativa, UUID igual para repetir a mesma operação. Não há retry automático. Antes do prazo indicado, retorna 429 com Retry-After, sem consumir o UUID. Cota diária não recebe prazo fictício curto; credenciais/saldo exigem correção e nova análise.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"idRequisicao\": \"{{reprocessamentoIdRequisicao}}\"\n}",
@@ -3656,7 +3792,7 @@
                         "reprocessar"
                       ]
                     },
-                    "description": "Consulte o estado antes. Só envie quando Falhou e podeReprocessar=true. Usa a mesma foto privada; UUID novo para outra tentativa, UUID igual para repetir a mesma operação. Não há retry automático.",
+                    "description": "Consulte o estado antes. Só envie quando Falhou e podeReprocessar=true. Usa a mesma foto privada; UUID novo para outra tentativa, UUID igual para repetir a mesma operação. Não há retry automático. Antes do prazo indicado, retorna 429 com Retry-After, sem consumir o UUID. Cota diária não recebe prazo fictício curto; credenciais/saldo exigem correção e nova análise.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"idRequisicao\": \"{{reprocessamentoIdRequisicao}}\"\n}",
@@ -3677,7 +3813,60 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": []\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 2,\n    \"estadoNome\": \"Pendente\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": null,\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": null,\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": null,\n    \"falha\": null\n  }\n}"
+                },
+                {
+                  "name": "429 Aguardar prazo do provedor (ilustrativo)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/{{analiseId}}/reprocessar",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "me",
+                        "registros",
+                        "refeicoes",
+                        "analises",
+                        "{{analiseId}}",
+                        "reprocessar"
+                      ]
+                    },
+                    "description": "Consulte o estado antes. Só envie quando Falhou e podeReprocessar=true. Usa a mesma foto privada; UUID novo para outra tentativa, UUID igual para repetir a mesma operação. Não há retry automático. Antes do prazo indicado, retorna 429 com Retry-After, sem consumir o UUID. Cota diária não recebe prazo fictício curto; credenciais/saldo exigem correção e nova análise.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"idRequisicao\": \"{{reprocessamentoIdRequisicao}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Too Many Requests",
+                  "code": 429,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    },
+                    {
+                      "key": "Retry-After",
+                      "value": "30"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Aguarde até 2026-10-08T15:01:30Z antes de reprocessar.\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_LIMITE\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.6-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_LIMITE\",\n      \"mensagem\": \"O Gemini limitou temporariamente as requisições deste projeto/modelo.\",\n      \"acaoRecomendada\": \"Aguarde o prazo indicado e solicite uma nova tentativa. Confira RPM e TPM no Google AI Studio.\",\n      \"statusHttpProvedor\": 429,\n      \"codigoProvedor\": \"too_many_requests\",\n      \"modelo\": \"gemini-3.6-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": \"2026-10-08T15:01:30Z\"\n    }\n  }\n}"
                 }
               ]
             },

@@ -2,6 +2,21 @@
 
 API .NET 8 do MoveMind. `master` é a base; desenvolvimento na `lucas`.
 
+## Developer Playground
+
+Interface estática em /dev/nutricao/, hospedada pela própria API e habilitada
+por DeveloperDashboard:Enabled (ativa em Development). Permite testar os
+contratos de alimentação com formulários, workflow e inspetor HTTP, usando
+autenticação real. Sem servidor/build frontend separado.
+[Guia de uso e organização](docs/PLAYGROUND.md) e
+[mensagem para execução apenas de backend + banco no cloud](docs/CONTEXTO-CLOUD-PLAYGROUND.md).
+[Validação local e limites](docs/VALIDACAO-PLAYGROUND-2026-10-08.md):
+na revisão atual, 114 testes xUnit, um teste SQL de catálogo e 30 JavaScript
+aprovados. O modo simples permite escolher/pré-preencher candidatos na própria
+lista, comparar preparo/nutrientes e acompanhar requisições em um painel fixo.
+O ciclo real da entrega inicial e os limites da revisão com API simulada estão
+separados no relatório.
+
 ## Alimentação e análise de imagens
 
 Catálogo TBCA, prévia/registro manual, análise assíncrona com Gemini, fotos
@@ -9,6 +24,10 @@ privadas no Supabase, confirmação idempotente, edição, histórico e resumo d
 estão implementados. Contratos, configuração, migration e operação estão no
 [guia do módulo](docs/ALIMENTACAO-BACKEND.md). Open Food Facts e telas mobile
 ficam para etapas posteriores.
+
+Falhas Gemini possuem diagnóstico seguro e prazo de espera para reprocessamento.
+Compatibilidade entre modelos e a pesquisa para um painel administrativo de
+cotas estão em [Gemini: diagnóstico e cotas](docs/GEMINI-DIAGNOSTICO-E-COTAS.md).
 
 Em 08/10/2026, a carga integral autorizada no `movemind_temp1` disponibilizou
 5.869 alimentos TBCA e 240.582 relações nutricionais distintas. A

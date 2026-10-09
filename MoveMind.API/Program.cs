@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MoveMind.API.Extensions;
 using MoveMind.API.Middleware;
 using MoveMind.API.Util;
 using MoveMind.API.Workers;
@@ -167,6 +168,7 @@ namespace MoveMind.API
 
             app.UseMiddleware<ExceptionHandlingMiddleware>();
             app.UseSerilogRequestLogging();
+            app.UseDeveloperPlayground();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
