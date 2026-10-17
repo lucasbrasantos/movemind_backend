@@ -1,6 +1,6 @@
 # Testar a API MoveMind no Postman
 
-Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Em 08/10/2026, a conferência dos controllers encontrou **43 operações HTTP**; todas estão representadas. A collection contém **54 requisições e 30 exemplos salvos**, incluindo variações do mesmo endpoint.
+Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 09/10/2026 com o fluxo V2, consulta de alternativas e exemplos de IAEstimada. A collection contém **57 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. As **44 operações do Swagger** estão representadas na collection.
 
 ## Preparar
 
@@ -27,7 +27,7 @@ Use **Alimentação**, na ordem:
 
 1. **1 - Catálogo TBCA → Buscar alimentos (abacate)**. A busca salva o primeiro resultado em `alimentoId`; confira o alimento selecionado. **Nutrientes por 100 g** mostra sua composição. O `movemind_temp1` recebeu a carga completa em 08/10/2026: 5.869 alimentos. O abacate continua sendo um controle com 41 componentes. Altere `Busca` para testar outros nomes; variantes podem ter o mesmo nome curto, então confira `descricao` no detalhe antes de selecionar seu ID.
 2. **2 - Análise da foto → Enviar foto para análise**. Em **Body → form-data**, mantenha `Imagem` como **File** e selecione uma foto JPEG, PNG ou WebP de até 5 MiB. `IdRequisicao` usa o UUID gerado pelo script. Deixe o Postman preencher o `Content-Type`/boundary.
-3. O POST retorna **202**, salva `analiseId` e disponibiliza o estado. Envie **Consultar estado e sugestões** até receber **`AguardandoConfirmacao`**. A consulta não dispara outra inferência. Confira os alimentos, preparo, gramas estimados, confiança de 0 a 1 e até cinco candidatos por item.
+3. O POST retorna **202**, salva `analiseId` e disponibiliza o estado. Envie **Consultar estado e sugestões** até receber **`AguardandoConfirmacao`**. A consulta não dispara outra inferência. Confira os alimentos, preparo, gramas estimados, confiança de 0 a 1. No Novo, cada item traz um principal preenchido ou uma estimativa identificada; no Legado, até cinco candidatos por item.
 4. Revise `alimentoId` e `porcaoGramas`. O exemplo usa **150 g**; ele não aceita a porção da IA automaticamente. Para fotos com vários alimentos, acrescente os itens revisados ao array do body de prévia/confirmação.
 5. **3 - Revisão e confirmação → Prévia com alimento TBCA**. Para 150 g de abacate, gordura detalhada = **9,315 g**, resumo = **9,32 g**. Valores ausentes e traços continuam distintos de zero.
 6. Envie **Confirmar refeição revisada**. Retorna **201**, salva `refeicaoId`, `refeicaoVersao` e o formulário completo para edição. **Reenviar a mesma confirmação** deve retornar **200** com o mesmo ID.
@@ -37,7 +37,32 @@ Use **Alimentação**, na ordem:
 
 Os exemplos salvos em **Examples** são ilustrativos; seus IDs/UUIDs não são registros fixos do banco. A resposta de catálogo ilustrativa reduz os nutrientes aos seis principais; a resposta real contém todos os componentes disponíveis.
 
-**Após a carga completa:** inicie outro ciclo com novo `analiseIdRequisicao`. Sugestões de análises anteriores permanecem salvas com o catálogo disponível naquele momento. Os endpoints **02 - Consultar estado e sugestões** e **03 - Recuperar upload pela requisição** devolvem a mesma análise; o primeiro localiza por ID, o segundo pelo UUID do upload. Nenhum deles refaz a inferência/busca. Reprocessamento só é aceito para falha recuperável. A busca atual usa nomes, sem a descrição/preparo completo da TBCA; a próxima etapa avaliará melhorias.
+**Após a carga completa:** inicie outro ciclo com novo `analiseIdRequisicao`. Sugestões de análises anteriores permanecem salvas com o catálogo disponível naquele momento. Os endpoints **02 - Consultar estado e sugestões** e **03 - Recuperar upload pela requisição** devolvem a mesma análise; o primeiro localiza por ID, o segundo pelo UUID do upload. Nenhum deles refaz a inferência/busca. Reprocessamento explícito exige falha recuperável e respeito ao prazo indicado; no V2 também atende resultado parcial com falha de provedor. A busca V2 considera nome, descrição/preparo e sinônimos antes da correlação com foto/contexto.
+
+## Fluxo Novo: principais já preenchidos
+
+1. Configure `AnaliseRefeicao:Fluxo=Novo` no backend e reinicie a API.
+2. Faça upload e consulte a análise até `AguardandoConfirmacao` (versão 2).
+   Os scripts dos GETs 02/03 preparam `refeicaoAnaliseV2` uma vez por análise,
+   sem substituir o formulário editado durante consultas repetidas.
+3. Revise a variável `refeicaoAnaliseV2`: gramas, descrição, categoria e itens.
+   Itens TBCA usam `alimentoId`; estimados usam `analiseItemId`. Não enviar
+   nutrientes junto de `analiseItemId`; o servidor resolve a base validada.
+   Itens pendentes exigem escolha ou entrada manual; gramas null devem ser preenchidos.
+4. Abra **8 - Correlação V2 (fluxo Novo)** para calcular a prévia e confirmar.
+   O mesmo UUID/corpo permite repetir uma confirmação sem duplicar a refeição.
+5. Para trocar, use **2 - Análise da foto → 05 - Alternativas V2 do item**, com
+   `analiseItemId` igual ao `itemId` do alimento desejado. Retorna até cinco
+   alternativas sem outra inferência. Também pode pesquisar o catálogo.
+6. Histórico, edição e exclusão são os mesmos contratos. `possuiEstimativas`
+   identifica valores IA separadamente de completude. A edição de gramas
+   mantém a base histórica e a fonte da estimativa.
+
+Os exemplos V2 são ilustrativos e reduzem os nutrientes para facilitar leitura;
+IDs/UUIDs devem vir do teste real. Categoria/observações são sugestões editáveis.
+Ao iniciar outro ciclo, limpe também `refeicaoV2AnaliseId` e `refeicaoAnaliseV2`.
+O playground faz essa composição interativa sem editar JSON. Veja
+[Alimentação V2 e seeder](../docs/ALIMENTACAO-CORRELACAO-V2.md).
 
 ## Reenvio, nova operação e falhas
 
@@ -77,8 +102,16 @@ A mesma coleção/guia também é versionada em `postman/` no repositório do ba
 com credenciais vazias, para testes em outros ambientes. Ao atualizar esta pasta
 compartilhada, sincronizar a cópia do backend antes do commit.
 
-## Validação desta atualização
+## Validação desta atualização anterior (08/10/2026)
 
 O JSON passou no schema oficial Postman v2.1. Foram conferidas as 43 operações dos controllers, as variáveis utilizadas, a sintaxe de 65 scripts e a execução dos scripts com os 30 exemplos salvos. UUIDs estáveis e repetição do reprocessamento foram verificados sem gerar uma nova operação.
 
 Foram exercitadas **34 requisições HTTP a partir do arquivo**, usando uma conta de teste própria no `movemind_temp1`: autenticação, catálogo, prévias, registros manuais, repetição de confirmação, edição, histórico/resumo, validações 400 e cadastro/edição/exclusão de água/sono. Os registros criados foram excluídos e a API de teste foi encerrada. O ciclo real com Gemini/Supabase já foi validado na entrega do backend; nesta atualização, seus exemplos e contratos foram conferidos, sem nova inferência. A importação/interação na interface do Postman será feita pelo usuário.
+
+## Validação V2 (09/10/2026)
+
+Sintaxe dos 71 scripts e cobertura das 44 operações conferidas contra o Swagger. O ciclo
+real foi testado no movemind_temp1: Supabase, Gemini nas três etapas, prévia,
+confirmação no playground, repetição idempotente, histórico, edição mantendo
+IAEstimada, foto temporária e exclusão. A importação na UI do Postman fica
+para o usuário; requisições/exemplos foram preparados na collection.

@@ -306,8 +306,9 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.FonteDados).HasMaxLength(30).HasDefaultValue("Manual").IsRequired();
                 entity.Property(e => e.Observacoes).HasMaxLength(512);
                 entity.HasIndex(e => e.RegistroRefeicaoId);
+                entity.HasCheckConstraint("CK_RegistroRefeicaoItem_ProvenienciaJson", "[ProvenienciaJson] IS NULL OR ISJSON([ProvenienciaJson]) = 1");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_BaseNutricionalJson", "[BaseNutricionalJson] IS NULL OR ISJSON([BaseNutricionalJson]) = 1");
-                entity.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA')");
+                entity.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA','IAEstimada')");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_Quantidade", "[Quantidade] > 0");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
                 entity.HasCheckConstraint("CK_RegistroRefeicaoItem_Calorias", "[Calorias] IS NULL OR [Calorias] >= 0");
@@ -343,6 +344,10 @@ namespace MoveMind.DAO.Data
             modelBuilder.Entity<AnaliseImagemRefeicao>(entity =>
             {
                 entity.ToTable("AnaliseImagemRefeicao");
+                entity.Property(e => e.VersaoFluxo).HasDefaultValue(1);
+                entity.Property(e => e.EtapaProcessamento).HasMaxLength(40);
+                entity.Property(e => e.ProcessamentoExpiraEmUtc).HasPrecision(0);
+                entity.HasCheckConstraint("CK_AnaliseImagemRefeicao_VersaoFluxo", "[VersaoFluxo] IN (1,2)");
                 entity.Property(e => e.ImagemUrl).HasMaxLength(2048);
                 entity.Property(e => e.ImagemObjeto).HasMaxLength(512);
                 entity.Property(e => e.ImagemContentType).HasMaxLength(32);

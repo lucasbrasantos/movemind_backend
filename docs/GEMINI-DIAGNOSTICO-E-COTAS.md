@@ -57,10 +57,15 @@ real e retorna falha específica para modelo inexistente.
 omite a opção e usa o padrão do provedor. Níveis incompatíveis conhecidos são
 recusados; a API não muda silenciosamente o nível ou faz fallback de modelo.
 MaxOutputTokens aceita 256–16384, timeout 1–300 segundos; padrão de código 180 s.
-A reserva de processamento usa o maior entre ProcessamentoLimiteSegundos e
+A reserva do fluxo Legado usa o maior entre ProcessamentoLimiteSegundos e
 timeout Gemini + timeout Supabase + 30 s para catálogo/gravação. Com 180 s e
 30 s, a manutenção só recupera um trabalho após 240 s; não interrompe uma chamada
 válida aos 120 s. Configurações explícitas prevalecem sobre o padrão.
+No fluxo Novo, o prazo cobre até três chamadas: maior entre a configuração V2
+e **3 × timeout Gemini + timeout Supabase + 30 s**. A etapa e o prazo ficam
+persistidos na análise. Falhas posteriores à identificação podem preservar um
+resultado parcial; consultar `resultadoParcial` e `falhasEtapas`, além de `falha`.
+Detalhes no [guia V2](ALIMENTACAO-CORRELACAO-V2.md).
 Limite de saída inclui
 tokens de raciocínio, então reduzir demais pode impedir a resposta completa.
 [Thinking](https://ai.google.dev/gemini-api/docs/thinking).

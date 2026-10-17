@@ -32,4 +32,7 @@
     <Folder Include="wwwroot\Templates\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Data\TBCA\*.gz" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

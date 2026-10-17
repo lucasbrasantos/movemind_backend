@@ -36,17 +36,14 @@ esse arquivo com seus valores atuais. Configure os segredos no ambiente, conform
    AguardandoConfirmacao, Confirmada, Falhou, Cancelada ou Expirada.
    Consulta a cada 2 s durante o processamento e 15 s na revisão; pausa com a aba
    oculta e em caso de falha. Atualizar retoma a leitura.
-4. A revisão abre automaticamente. Cada candidato mostra descrição completa,
-   categoria e energia/carboidratos/gorduras/sódio por 100 g. Abreviações como
-   c/ e s/ aparecem como com e sem; traço e ausência são preservados.
-   Clique na opção que corresponde ao prato: ela entra no resumo e a lista se
-   recolhe. Trocar alimento reabre as alternativas, sem duplicar o item.
-   Pré-preencher sugestões usa a sugestão indicada ou a primeira de cada lista,
-   apenas para os itens pendentes. Confira o preparo e os gramas antes de salvar.
-   Busca por nome/preparo, entrada manual e remoção de item ficam na mesma revisão.
-   A busca aceita `com`/`sem` ou `c/`/`s/` e mantém expressões como com sal juntas,
-   para não confundir um alimento com óleo e sem sal com outro com sal.
-   Nenhuma escolha ou pré-preenchimento grava a refeição automaticamente.
+4. A revisão abre automaticamente. No fluxo Novo, um principal por alimento já
+   está preenchido, com preparo, fonte, confiança e composição por 100 g. Ajuste
+   os gramas e confirme; não é necessário escolher cada item novamente.
+   Trocar alimento consulta até cinco alternativas apenas quando solicitado.
+   Busca no catálogo, entrada manual e remoção continuam na mesma revisão.
+   A estimativa IA é identificada separadamente e nunca é apresentada como TBCA.
+   No Legado, escolha de candidatos e Pré-preencher sugestões continuam disponíveis.
+   Nenhuma seleção ou pré-preenchimento grava a refeição automaticamente.
 5. Para um item Manual, a composição por 100 g é opcional. Se informada, escolha
    Valor, Traço ou Não informado para cada nutriente; zero é um valor explícito.
    Um item TBCA nunca recebe composição manual.
@@ -113,6 +110,9 @@ Gemini, além do prazo para outra tentativa quando houver. Durante a espera, a
 consulta automática usa GET a cada 15 segundos, sem reenvio da foto ou chamada
 à IA. Ao terminar o prazo, o backend volta a avaliar `podeReprocessar`; o envio
 continua explícito. Para detalhes, consulte [diagnóstico e cotas Gemini](GEMINI-DIAGNOSTICO-E-COTAS.md).
+
+O fluxo V2, configuração de alternância e o seeder .NET estão documentados em
+[Alimentação V2](ALIMENTACAO-CORRELACAO-V2.md).
 
 ## Organização e evolução
 

@@ -8,12 +8,16 @@ namespace MoveMind.API.Extensions
     {
         public static IActionResult CreateResponse(this ControllerBase controller, ServiceResult result)
         {
-            return controller.StatusCode(GetHttpStatusCode(result), CreateResponseObject(result));
+            var status = GetHttpStatusCode(result);
+            return status == StatusCodes.Status204NoContent ? controller.NoContent()
+                : controller.StatusCode(status, CreateResponseObject(result));
         }
 
         public static IActionResult CreateResponse<T>(this ControllerBase controller, ServiceResult<T> result)
         {
-            return controller.StatusCode(GetHttpStatusCode(result), CreateResponseObject(result));
+            var status = GetHttpStatusCode(result);
+            return status == StatusCodes.Status204NoContent ? controller.NoContent()
+                : controller.StatusCode(status, CreateResponseObject(result));
         }
 
         public static ResponseObject<object> CreateResponseObject(ServiceResult result)

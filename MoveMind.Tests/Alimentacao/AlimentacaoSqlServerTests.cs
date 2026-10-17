@@ -29,7 +29,7 @@ public class AlimentacaoSqlServerCollection { }
 [Collection("AlimentacaoSqlServer")]
 public class AlimentacaoSqlServerTests
 {
-    private const string Connection = "Server=(localdb)\\mssqllocaldb;Database=movemind_temp1;Trusted_Connection=True;TrustServerCertificate=True";
+    private static string Connection => Environment.GetEnvironmentVariable("MOVEMIND_SQL_CONNECTION") ?? "Server=(localdb)\\mssqllocaldb;Database=movemind_temp1;Trusted_Connection=True;TrustServerCertificate=True";
 
     private sealed class ReservaSimultanea : DbCommandInterceptor
     {
@@ -131,6 +131,20 @@ public class AlimentacaoSqlServerTests
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Connection).AddInterceptors(gate).Options;
         await using var a = new ApplicationDbContext(options); await using var b = new ApplicationDbContext(options);
         await Task.WhenAll(f.Analises(a).ProcessarProximaAsync(), f.Analises(b).ProcessarProximaAsync());
+        Assert.Equal(2, gate.Leituras); Assert.Equal(1, f.IA.Chamadas);
+        f.Context.ChangeTracker.Clear(); var registro = await f.Context.AnalisesImagemRefeicao.SingleAsync(r => r.Id == analise.Data!.Id);
+        Assert.Equal(EstadoAnaliseRefeicao.AguardandoConfirmacao, registro.Estado); Assert.Equal(1, registro.Tentativas);
+    }
+
+    [SqlServerFact]
+    public async Task DoisProcessadoresV2LeemOMesmoPendenteMasSoUmExecutaIa()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        var analise = await f.Analises(f.Context).CriarAsync(f.UsuarioId, Guid.NewGuid(), AlimentacaoTests.Png, "image/png"); Assert.True(analise.Success);
+        var gate = new ReservaSimultanea();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Connection).AddInterceptors(gate).Options;
+        await using var a = new ApplicationDbContext(options); await using var b = new ApplicationDbContext(options);
+        await Task.WhenAll(f.Analises(a).ProcessarProximaAsync2(), f.Analises(b).ProcessarProximaAsync2());
         Assert.Equal(2, gate.Leituras); Assert.Equal(1, f.IA.Chamadas);
         f.Context.ChangeTracker.Clear(); var registro = await f.Context.AnalisesImagemRefeicao.SingleAsync(r => r.Id == analise.Data!.Id);
         Assert.Equal(EstadoAnaliseRefeicao.AguardandoConfirmacao, registro.Estado); Assert.Equal(1, registro.Tentativas);

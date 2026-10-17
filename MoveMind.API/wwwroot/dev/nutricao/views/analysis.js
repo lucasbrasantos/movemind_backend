@@ -50,7 +50,7 @@ function renderGuidedAnalysis(m) {
     5: "Refeição confirmada", 6: "Não foi possível analisar", 7: "Análise cancelada", 8: "Análise expirada" };
   const reviewVisible = m.draft.confirmed || m.manualReview || m.draft.analiseId === active?.id;
   return el("div", { class: "page-stack guided-page" },
-    pageHeading("Foto e refeição", "Envie a foto, escolha os alimentos e confira os gramas antes de confirmar.",
+    pageHeading("Foto e refeição", "Envie a foto, confira os alimentos e os gramas, e confirme a refeição.",
       [modeButton(m), button("Atualizar", () => m.shell.run(() => { m.automatic = true; return m.refresh(); }, "", { busyKey: "refresh" }))]),
     sent ? el("details", { class: "panel sent-photo", open: m.photoUploadOpen, onToggle: (event) => { m.photoUploadOpen = event.target.open; } },
       el("summary", {}, "1. Foto enviada · escolher outra foto"), el("div", { class: "panel-body" }, upload)) :
@@ -58,7 +58,9 @@ function renderGuidedAnalysis(m) {
     active ? el("section", { class: "analysis-status", "aria-label": "Estado da análise" },
       el("div", { class: "row-between" }, el("h2", {}, statusNames[active.estado] || active.estadoNome),
         badge("Análise #" + active.id, stateTone(active.estado))),
-      [1, 2, 3].includes(active.estado) ? el("p", { class: "muted", role: "status" }, "A foto está sendo processada. A lista aparecerá aqui quando estiver pronta.") : null,
+      [1, 2, 3].includes(active.estado) ? el("p", { class: "muted", role: "status" },
+        ({ Identificacao: "Identificando alimentos na foto…", Catalogo: "Buscando correspondências na TBCA…", Correlacao: "Conferindo a foto com os alimentos do catálogo…", Estimativa: "Estimando os itens sem correspondência adequada…" }[active.etapaProcessamento]
+          || "A foto está sendo processada. A lista aparecerá aqui quando estiver pronta.")) : null,
       active.falha ? el("div", { class: "notice warning form-stack" }, el("strong", {}, active.falha.mensagem),
         el("p", {}, active.falha.acaoRecomendada),
         active.falha.tentarNovamenteEmUtc && !active.podeReprocessar ? el("small", {}, "Nova tentativa a partir de " + technicalDate(active.falha.tentarNovamenteEmUtc)) : null) : null,

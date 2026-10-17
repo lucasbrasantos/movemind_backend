@@ -330,3 +330,28 @@ test("reenvio explícito de POST incerto mantém payload e UUID mesmo após conf
   await module.saveDraft(draft);
   assert.equal(draft.confirmed.id, 4); assert.equal(draft.idRequisicao, sent.idRequisicao);
 });
+
+
+test("V2 apresenta um principal pronto e envia a referencia da estimativa sem nutrientes inventados", () => {
+  const analysis = { id: 50, estado: 4, versaoFluxo: 2, categoriaSugerida: "Almoço", observacoesSugeridas: "Prato misto", alimentos: [
+    { itemId: "6a4d0d4a-3f43-461b-8b8b-fef6cf3a1a11", nome: "Arroz", gramasEstimados: 100, fonteDados: "TBCA", alimentoSugeridoId: 12,
+      alimentoPrincipal: { id: 12, nome: "Arroz", descricao: "Arroz, cozido, sem sal", nutrientesPor100g: [] }, sugestoes: [] },
+    { itemId: "6a4d0d4a-3f43-461b-8b8b-fef6cf3a1a12", nome: "Receita caseira", gramasEstimados: 100, fonteDados: "IAEstimada",
+      nutrientesEstimadosPor100g: [{ codigo: "ENERGIA_KCAL", quantidadePor100g: 150 }], sugestoes: [] }
+  ] };
+  const draft = createDraft({ analysis });
+  assert.equal(validateReview(draft), null); assert.equal(draft.categoria, "Almoço");
+  const payload = draftPayload(draft); assert.equal(payload.analiseId, 50);
+  assert.equal(payload.itens[0].alimentoId, 12);
+  assert.equal(payload.itens[1].analiseItemId, analysis.alimentos[1].itemId);
+  assert.equal(payload.itens[1].nutrientesManuaisPor100g, undefined);
+  assert.equal(payload.itens[1].alimentoId, undefined);
+});
+
+test("V2 busca alternativas somente ao trocar e nao apaga o rascunho durante polling", async () => {
+  const module = reviewModule(); const item = module.draft.itens[0]; let calls = 0;
+  module.analysis.versaoFluxo = 2; item.detectado.itemId = "fake-item";
+  module.api.alternativas = async () => { calls++; return [{ id: 25, nome: "Arroz", descricao: "Cozido" }]; };
+  await module.openAlternatives(item); await module.openAlternatives(item);
+  assert.equal(calls, 1); assert.equal(item.sugestoes[0].id, 25);
+});

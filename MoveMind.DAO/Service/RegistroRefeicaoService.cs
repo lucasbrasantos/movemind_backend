@@ -49,7 +49,7 @@ namespace MoveMind.DAO.Service
             var erro = Validar(request);
             if (erro is not null) return ServiceResult<RefeicaoPreviaResponseDTO>.ValidationError(erro);
             if (!await UsuarioExisteAsync(usuarioId, cancellationToken)) return ServiceResult<RefeicaoPreviaResponseDTO>.NotFound("Perfil de usuario nao encontrado.");
-            var (itens, erroItens) = await PrepararItensAsync(request.Itens, null, cancellationToken);
+            var (itens, erroItens) = await PrepararItensAsync(request.Itens, null, usuarioId, request.AnaliseId, cancellationToken);
             if (erroItens is not null) return ServiceResult<RefeicaoPreviaResponseDTO>.ValidationError(erroItens);
             return ServiceResult<RefeicaoPreviaResponseDTO>.Ok(Map(new RegistroRefeicao
             {
@@ -76,7 +76,7 @@ namespace MoveMind.DAO.Service
                 if (analise.Estado != EstadoAnaliseRefeicao.AguardandoConfirmacao || analise.ExpiraEmUtc <= DateTime.UtcNow)
                     return ServiceResult<RegistroRefeicaoResponseDTO>.Conflict("Analise nao esta disponivel para confirmacao.");
             }
-            var (itens, erroItens) = await PrepararItensAsync(request.Itens, null, cancellationToken);
+            var (itens, erroItens) = await PrepararItensAsync(request.Itens, null, usuarioId, request.AnaliseId, cancellationToken);
             if (erroItens is not null) return ServiceResult<RegistroRefeicaoResponseDTO>.ValidationError(erroItens);
             if (analise?.ExpiraEmUtc <= DateTime.UtcNow)
                 return ServiceResult<RegistroRefeicaoResponseDTO>.Conflict("Analise expirou durante a revisao. Inicie outra analise ou registre manualmente.");
@@ -122,7 +122,7 @@ namespace MoveMind.DAO.Service
             if (registro is null) return ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.");
             if (request.Versao == Guid.Empty || request.Versao != registro.Versao)
                 return ServiceResult<RegistroRefeicaoResponseDTO>.Conflict("Refeicao alterada. Consulte a versao atual antes de editar.");
-            var (novos, erroItens) = await PrepararItensAsync(request.Itens, registro, cancellationToken);
+            var (novos, erroItens) = await PrepararItensAsync(request.Itens, registro, usuarioId, request.AnaliseId, cancellationToken);
             if (erroItens is not null) return ServiceResult<RegistroRefeicaoResponseDTO>.ValidationError(erroItens);
             // Remove antes de inserir nutrientes de um item substituido para respeitar os indices unicos.
             foreach (var removido in registro.Itens.Where(i => !novos.Any(n => n.Id != 0 && n.Id == i.Id)).ToArray())
@@ -134,7 +134,7 @@ namespace MoveMind.DAO.Service
                 existente.Descricao = novo.Descricao; existente.AlimentoId = novo.AlimentoId;
                 existente.Quantidade = novo.Quantidade; existente.Unidade = novo.Unidade;
                 existente.FonteDados = novo.FonteDados; existente.Observacoes = novo.Observacoes;
-                existente.BaseNutricionalJson = novo.BaseNutricionalJson;
+                existente.BaseNutricionalJson = novo.BaseNutricionalJson; existente.ProvenienciaJson = novo.ProvenienciaJson;
                 CopiarResumo(novo, existente);
                 var novosCodigos = novo.Nutrientes.Select(n => n.Codigo).ToHashSet();
                 foreach (var antigo in existente.Nutrientes.Where(n => !novosCodigos.Contains(n.Codigo)).ToArray())
@@ -194,7 +194,7 @@ namespace MoveMind.DAO.Service
             var totais = CalculoNutricional.Totalizar(registros.SelectMany(r => r.Itens).Select(NutrientesConsumidos));
             return ServiceResult<RefeicaoResumoDiarioResponseDTO>.Ok(new RefeicaoResumoDiarioResponseDTO
             {
-                Data = dia, QuantidadeRegistros = registros.Length, Totais = totais, TotaisCompletos = Completos(totais)
+                Data = dia, QuantidadeRegistros = registros.Length, Totais = totais, TotaisCompletos = Completos(totais), PossuiEstimativas = registros.SelectMany(r => r.Itens).Any(i => i.FonteDados == "IAEstimada")
             });
         }
 
@@ -225,9 +225,23 @@ namespace MoveMind.DAO.Service
             return ServiceResult.NoContent();
         }
 
-        private async Task<(List<RegistroRefeicaoItem> Itens, string? Erro)> PrepararItensAsync(RefeicaoItemRequestDTO[] requests, RegistroRefeicao? registro, CancellationToken cancellationToken)
+        private async Task<(List<RegistroRefeicaoItem> Itens, string? Erro)> PrepararItensAsync(RefeicaoItemRequestDTO[] requests, RegistroRefeicao? registro, int usuarioId, int? analiseId, CancellationToken cancellationToken)
         {
             var itens = new List<RegistroRefeicaoItem>();
+            ResultadoAnaliseRefeicao2? resultadoAnalise = null;
+            if (requests.Any(i => i.AnaliseItemId.HasValue))
+            {
+                if (!analiseId.HasValue && registro is not null)
+                    analiseId = await _context.AnalisesImagemRefeicao.AsNoTracking().Where(a => a.RegistroRefeicaoId == registro.Id && a.UsuarioId == usuarioId).Select(a => (int?)a.Id).FirstOrDefaultAsync(cancellationToken);
+                var analise = await _context.AnalisesImagemRefeicao.AsNoTracking().FirstOrDefaultAsync(a => a.Id == analiseId && a.UsuarioId == usuarioId, cancellationToken);
+                if (analise is null || analise.VersaoFluxo != 2 || (registro is null
+                    ? analise.Estado != EstadoAnaliseRefeicao.AguardandoConfirmacao || analise.ExpiraEmUtc <= DateTime.UtcNow
+                    : analise.Estado != EstadoAnaliseRefeicao.Confirmada || analise.RegistroRefeicaoId != registro.Id))
+                    return (itens, "Analise nao disponivel ou nao pertence a esta refeicao.");
+                resultadoAnalise = JsonSerializer.Deserialize<ResultadoAnaliseRefeicao2>(analise.ResultadoJson);
+                if (requests.Where(i => i.AnaliseItemId.HasValue).Select(i => i.AnaliseItemId).Distinct().Count() != requests.Count(i => i.AnaliseItemId.HasValue))
+                    return (itens, "Item analisado duplicado.");
+            }
             if (requests.Where(i => i.Id.HasValue).Select(i => i.Id).Distinct().Count() != requests.Count(i => i.Id.HasValue)) return (itens, "Ids de itens duplicados.");
             foreach (var request in requests)
             {
@@ -238,11 +252,22 @@ namespace MoveMind.DAO.Service
                 if (request.Descricao?.Length > 255 || request.Observacoes?.Length > 512) return (itens, "Descricao ou observacoes do item excedem o limite.");
                 if (request.AlimentoId.HasValue && request.NutrientesManuaisPor100g is not null) return (itens, "Nutrientes manuais somente em itens sem AlimentoId.");
                 NutrienteBase[] nutrientes;
-                string descricao; string fonte;
-                if (antigo is not null && antigo.AlimentoId == request.AlimentoId && request.NutrientesManuaisPor100g is null)
+                string descricao; string fonte; string? proveniencia = null;
+                if (request.AnaliseItemId.HasValue)
+                {
+                    if (request.AlimentoId.HasValue || request.NutrientesManuaisPor100g is not null)
+                        return (itens, "Estimativa da analise nao aceita AlimentoId ou nutrientes enviados pelo cliente.");
+                    var detectado = resultadoAnalise?.Alimentos.FirstOrDefault(a => a.ItemId == request.AnaliseItemId);
+                    if (detectado?.FonteDados != "IAEstimada" || !resultadoAnalise!.Proveniencias.TryGetValue(request.AnaliseItemId.Value, out var origem))
+                        return (itens, "Estimativa validada nao encontrada nesta analise.");
+                    nutrientes = detectado.NutrientesEstimadosPor100g; fonte = "IAEstimada";
+                    descricao = Texto(request.Descricao) ?? detectado.Nome;
+                    proveniencia = JsonSerializer.Serialize(origem);
+                }
+                else if (antigo is not null && antigo.AlimentoId == request.AlimentoId && request.NutrientesManuaisPor100g is null)
                 {
                     if (antigo.Unidade != "g") return (itens, "Item legado exige conversao explicita para gramas: substitua o item.");
-                    nutrientes = BaseHistorica(antigo); descricao = Texto(request.Descricao) ?? antigo.Descricao; fonte = antigo.FonteDados;
+                    nutrientes = BaseHistorica(antigo); descricao = Texto(request.Descricao) ?? antigo.Descricao; fonte = antigo.FonteDados; proveniencia = antigo.ProvenienciaJson;
                 }
                 else if (request.AlimentoId.HasValue)
                 {
@@ -273,10 +298,10 @@ namespace MoveMind.DAO.Service
                 var item = new RegistroRefeicaoItem
                 {
                     Id = antigo?.Id ?? 0, AlimentoId = request.AlimentoId, Descricao = descricao, Quantidade = request.Gramas,
-                    Unidade = "g", FonteDados = fonte, Observacoes = Texto(request.Observacoes), BaseNutricionalJson = JsonSerializer.Serialize(nutrientes)
+                    Unidade = "g", FonteDados = fonte, Observacoes = Texto(request.Observacoes), BaseNutricionalJson = JsonSerializer.Serialize(nutrientes), ProvenienciaJson = proveniencia
                 };
                 var consumidos = antigo is not null && antigo.AlimentoId == request.AlimentoId
-                    && antigo.Quantidade == request.Gramas && request.NutrientesManuaisPor100g is null
+                    && antigo.Quantidade == request.Gramas && request.NutrientesManuaisPor100g is null && !request.AnaliseItemId.HasValue
                     ? NutrientesConsumidos(antigo) : CalculoNutricional.Calcular(nutrientes, request.Gramas);
                 item.Nutrientes = consumidos.Select(n => new RegistroRefeicaoItemNutriente
                 {
@@ -284,7 +309,7 @@ namespace MoveMind.DAO.Service
                     Quantidade = n.Quantidade,
                     QuantidadePor100g = n.QuantidadePor100g ?? nutrientes.FirstOrDefault(b => b.Codigo == n.Codigo)?.QuantidadePor100g,
                     PossuiTrace = n.PossuiTrace
-                }).ToArray();
+                }).ToList();
                 DefinirResumo(item); itens.Add(item);
             }
             return (itens, null);
@@ -326,14 +351,14 @@ namespace MoveMind.DAO.Service
             var itens = registro.Itens.OrderBy(i => i.Id).Select(i => new RefeicaoItemResponseDTO
             {
                 Id = i.Id, AlimentoId = i.AlimentoId, Descricao = i.Descricao, Gramas = i.Quantidade, Unidade = i.Unidade,
-                FonteDados = i.FonteDados, Observacoes = i.Observacoes, Nutrientes = NutrientesConsumidos(i)
+                FonteDados = i.FonteDados, Observacoes = i.Observacoes, Nutrientes = NutrientesConsumidos(i), PossuiEstimativas = i.FonteDados == "IAEstimada"
             }).ToArray();
             var totais = CalculoNutricional.Totalizar(itens.Select(i => i.Nutrientes));
             return new RegistroRefeicaoResponseDTO
             {
                 Id = registro.Id, IdRequisicao = registro.IdRequisicao, Versao = registro.Versao,
                 DataHoraRegistro = DateTime.SpecifyKind(registro.DataHoraRegistro, DateTimeKind.Unspecified), Descricao = registro.Descricao,
-                Categoria = registro.Categoria, Observacoes = registro.Observacoes, Itens = itens, Totais = totais, TotaisCompletos = Completos(totais),
+                Categoria = registro.Categoria, Observacoes = registro.Observacoes, Itens = itens, Totais = totais, TotaisCompletos = Completos(totais), PossuiEstimativas = itens.Any(i => i.PossuiEstimativas),
                 OrigemRegistro = registro.OrigemRegistro, OrigemRegistroNome = registro.OrigemRegistro.ToString(),
                 Classificacao = registro.Classificacao, PossuiFoto = registro.FotoObjeto is not null || registro.FotoUrl is not null
             };

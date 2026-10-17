@@ -23,10 +23,33 @@ namespace MoveMind.DAO.Models.API
 
     public class AnaliseRefeicaoOptions
     {
+        public string Fluxo { get; set; } = "Legado";
+        public NovoFluxoAnaliseOptions NovoFluxo { get; set; } = new();
         public int IntervaloFilaSegundos { get; set; } = 2;
         public int ProcessamentoLimiteSegundos { get; set; } = 120;
         public int ExpiracaoHoras { get; set; } = 24;
         public int ImagemMaxBytes { get; set; } = 5 * 1024 * 1024;
         public int ImagemMaxPixels { get; set; } = MoveMind.Util.Helpers.ValidacaoImagemRefeicao.LimitePixelsPadrao;
+    }
+
+    public class NovoFluxoAnaliseOptions
+    {
+        public bool EstimativaIAHabilitada { get; set; } = true;
+        public int MaxCandidatosInternos { get; set; } = 15;
+        public int ProcessamentoLimiteSegundos { get; set; } = 240;
+    }
+
+    public class SeedNutricionalOptions
+    {
+        public bool Enabled { get; set; }
+        public int TamanhoLote { get; set; } = 100;
+        public List<ArquivoSeedNutricionalOptions> Arquivos { get; set; } = [];
+    }
+
+    public class ArquivoSeedNutricionalOptions
+    {
+        public string Fonte { get; set; } = "TBCA";
+        public string Perfil { get; set; } = "TbcaJsonl";
+        public string Caminho { get; set; } = string.Empty;
     }
 }

@@ -18,7 +18,8 @@ export const stateTone = (state) => state === 5 ? "success" : state === 6 ? "dan
 export function createItem(source = {}) {
   const nutrientes = source.nutrientes || [];
   return {
-    key: uuid(), id: source.id || null, kind: source.alimentoId ? "catalogo" : "manual",
+    key: uuid(), id: source.id || null, kind: source.fonteDados === "IAEstimada" ? "ia" : source.alimentoId ? "catalogo" : "manual",
+    analiseItemId: source.analiseItemId || null,
     alimentoId: source.alimentoId || "", descricao: source.descricao || "", nomeCatalogo: source.descricao || "",
     gramas: source.gramas ?? "", observacoes: source.observacoes || "",
     nutrientes: Object.fromEntries(NUTRIENTES.map((nutriente) => {
@@ -30,17 +31,25 @@ export function createItem(source = {}) {
   };
 }
 export function createDraft({ analysis = null, meal = null } = {}) {
-  const dataHoraRegistro = meal?.dataHoraRegistro || civilNow();
+  const dataHoraRegistro = meal?.dataHoraRegistro || analysis?.dataHoraSugerida || civilNow();
   let itens = meal?.itens?.map(createItem);
-  if (!itens && analysis) itens = analysis.alimentos.map((food) => ({
-    ...createItem({ alimentoId: food.alimentoSugeridoId, descricao: food.nome, gramas: food.gramasEstimados }),
-    kind: food.alimentoSugeridoId || food.sugestoes?.length ? "catalogo" : "manual",
-    detectado: food, sugestoes: food.sugestoes || [], revisado: false
-  }));
+  if (!itens && analysis) itens = analysis.alimentos.map((food) => {
+    const novo = analysis.versaoFluxo === 2;
+    const principal = food.alimentoPrincipal;
+    return {
+      ...createItem({ alimentoId: principal?.id || food.alimentoSugeridoId, descricao: food.nome,
+        gramas: food.gramasEstimados, fonteDados: food.fonteDados, nutrientes: food.nutrientesEstimadosPor100g }),
+      kind: food.fonteDados === "IAEstimada" ? "ia" : food.alimentoSugeridoId || food.sugestoes?.length ? "catalogo" : "manual",
+      analiseItemId: food.fonteDados === "IAEstimada" ? food.itemId : null,
+      detectado: food, sugestoes: principal ? [principal] : food.sugestoes || [],
+      revisado: novo && (food.fonteDados === "TBCA" || food.fonteDados === "IAEstimada"),
+      alimentoSelecionado: principal || null, nomeCatalogo: principal ? foodDescription(principal) : food.nome
+    };
+  });
   return {
     id: meal?.id || null, versao: meal?.versao || null, analiseId: analysis?.id || null,
     idRequisicao: uuid(), dataHoraRegistro, dataOriginal: dataHoraRegistro, dataTouched: false,
-    descricao: meal?.descricao || "Refeição", categoria: meal?.categoria || "", observacoes: meal?.observacoes || "",
+    descricao: meal?.descricao || "Refeição", categoria: meal?.categoria || analysis?.categoriaSugerida || "", observacoes: meal?.observacoes || analysis?.observacoesSugeridas || "",
     itens: itens?.length ? itens : [createItem()], previa: null, confirmed: null,
     uncertain: false, lastSent: null
   };
@@ -57,6 +66,9 @@ export function draftPayload(draft, operation = "previa") {
       if (item.kind === "catalogo") {
         value.alimentoId = numeric(item.alimentoId);
         if (item.id) value.descricao = item.descricao;
+      } else if (item.kind === "ia") {
+        if (item.analiseItemId && !item.id) value.analiseItemId = item.analiseItemId;
+        value.descricao = item.descricao.trim();
       } else {
         value.descricao = item.descricao.trim();
         if (item.alterarNutrientes) value.nutrientesManuaisPor100g = NUTRIENTES.flatMap(({ codigo }) => {
@@ -69,7 +81,8 @@ export function draftPayload(draft, operation = "previa") {
       return value;
     })
   };
-  if (operation === "confirmar") { payload.idRequisicao = draft.idRequisicao; payload.analiseId = draft.analiseId; }
+  if (operation === "confirmar") payload.idRequisicao = draft.idRequisicao;
+  if (draft.analiseId && operation !== "editar") payload.analiseId = draft.analiseId;
   if (operation === "editar") payload.versao = draft.versao;
   return payload;
 }

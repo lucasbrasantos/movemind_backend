@@ -16,4 +16,8 @@
     <ProjectReference Include="..\MoveMind.DAO\MoveMind.DAO.csproj" />
     <ProjectReference Include="..\MoveMind.API\MoveMind.API.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Alimentacao\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\MoveMind.API\Data\TBCA\*.gz" Link="Data\TBCA\alimentos_tbca.jsonl.gz" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

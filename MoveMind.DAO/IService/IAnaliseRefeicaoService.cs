@@ -12,6 +12,8 @@ namespace MoveMind.DAO.IService
         Task<ServiceResult> CancelarAsync(int usuarioId, int id, CancellationToken cancellationToken = default);
         Task<ServiceResult<FotoRefeicaoResponseDTO>> FotoAsync(int usuarioId, int id, CancellationToken cancellationToken = default);
         Task<bool> ProcessarProximaAsync(CancellationToken cancellationToken = default);
+        Task<bool> ProcessarProximaAsync2(CancellationToken cancellationToken = default);
         Task ManutencaoAsync(CancellationToken cancellationToken = default);
+        Task<ServiceResult<AlimentoSugestaoDTO[]>> AlternativasAsync(int usuarioId, int id, Guid itemId, CancellationToken cancellationToken = default);
     }
 }

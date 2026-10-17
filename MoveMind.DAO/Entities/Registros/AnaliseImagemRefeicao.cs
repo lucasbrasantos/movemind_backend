@@ -24,6 +24,9 @@ namespace MoveMind.DAO.Entities.Registros
         public string? CodigoFalha { get; set; }
         public bool FalhaRecuperavel { get; set; }
         public int Tentativas { get; set; }
+        public int VersaoFluxo { get; set; } = 1;
+        public string? EtapaProcessamento { get; set; }
+        public DateTime? ProcessamentoExpiraEmUtc { get; set; }
         public string ReprocessamentosJson { get; set; } = "[]";
         public string? ImagemUrl { get; set; }
         public string DescricaoExtraida { get; set; } = string.Empty;

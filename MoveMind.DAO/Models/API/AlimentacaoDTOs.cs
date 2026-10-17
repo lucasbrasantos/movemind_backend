@@ -1,5 +1,6 @@
 using MoveMind.Util.Enums;
 using MoveMind.Util.Helpers;
+using System.Text.Json.Serialization;
 
 namespace MoveMind.DAO.Models.API
 {
@@ -23,16 +24,28 @@ namespace MoveMind.DAO.Models.API
     public class AlimentoSugestaoDTO : AlimentoResumoDTO
     {
         public bool CorrespondenciaExata { get; set; }
+        public NutrienteBase[] NutrientesPor100g { get; set; } = [];
     }
 
     public class AlimentoDetectadoDTO
     {
+        public Guid? ItemId { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string? Preparo { get; set; }
         public decimal? GramasEstimados { get; set; }
         public decimal? Confianca { get; set; }
         public int? AlimentoSugeridoId { get; set; }
         public AlimentoSugestaoDTO[] Sugestoes { get; set; } = [];
+        public AlimentoSugestaoDTO? AlimentoPrincipal { get; set; }
+        public decimal? ConfiancaCorrelacao { get; set; }
+        public string? DescricaoVisual { get; set; }
+        public string[] Incertezas { get; set; } = [];
+        public string? Decisao { get; set; }
+        public string? Motivo { get; set; }
+        public bool RequerRevisao { get; set; }
+        public bool TemAlternativas { get; set; }
+        public string? FonteDados { get; set; }
+        public NutrienteBase[] NutrientesEstimadosPor100g { get; set; } = [];
     }
 
     public class AnaliseRefeicaoResponseDTO
@@ -52,6 +65,13 @@ namespace MoveMind.DAO.Models.API
         public bool PodeReprocessar { get; set; }
         public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
         public string[] Avisos { get; set; } = [];
+        public int VersaoFluxo { get; set; } = 1;
+        public string? EtapaProcessamento { get; set; }
+        public bool ResultadoParcial { get; set; }
+        public FalhaAnaliseRefeicaoDTO[] FalhasEtapas { get; set; } = [];
+        public DateTime? DataHoraSugerida { get; set; }
+        public string? CategoriaSugerida { get; set; }
+        public string? ObservacoesSugeridas { get; set; }
     }
 
     public class FalhaAnaliseRefeicaoDTO
@@ -80,6 +100,9 @@ namespace MoveMind.DAO.Models.API
 
     public class RefeicaoItemRequestDTO
     {
+        // Omitir null preserva exatamente o hash de confirmacoes do contrato anterior.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? AnaliseItemId { get; set; }
         public int? Id { get; set; }
         public int? AlimentoId { get; set; }
         public string? Descricao { get; set; }
@@ -90,6 +113,7 @@ namespace MoveMind.DAO.Models.API
 
     public class RefeicaoPreviaRequestDTO
     {
+        public int? AnaliseId { get; set; }
         public DateTime? DataHoraRegistro { get; set; }
         public string Descricao { get; set; } = string.Empty;
         public string? Categoria { get; set; }
@@ -100,7 +124,6 @@ namespace MoveMind.DAO.Models.API
     public class RegistroRefeicaoRequestDTO : RefeicaoPreviaRequestDTO
     {
         public Guid IdRequisicao { get; set; }
-        public int? AnaliseId { get; set; }
     }
 
     public class RegistroRefeicaoEdicaoRequestDTO : RefeicaoPreviaRequestDTO
@@ -118,6 +141,7 @@ namespace MoveMind.DAO.Models.API
         public string FonteDados { get; set; } = "Manual";
         public string? Observacoes { get; set; }
         public NutrienteConsumido[] Nutrientes { get; set; } = [];
+        public bool PossuiEstimativas { get; set; }
     }
 
     public class RefeicaoPreviaResponseDTO
@@ -130,6 +154,7 @@ namespace MoveMind.DAO.Models.API
         public TotalNutriente[] Totais { get; set; } = [];
         // Acucares totais sao opcionais; completude basica considera os seis nutrientes principais.
         public bool TotaisCompletos { get; set; }
+        public bool PossuiEstimativas { get; set; }
     }
 
     public class RegistroRefeicaoResponseDTO : RefeicaoPreviaResponseDTO
@@ -156,6 +181,7 @@ namespace MoveMind.DAO.Models.API
         public int QuantidadeRegistros { get; set; }
         public TotalNutriente[] Totais { get; set; } = [];
         public bool TotaisCompletos { get; set; }
+        public bool PossuiEstimativas { get; set; }
     }
 
     public class FotoRefeicaoResponseDTO

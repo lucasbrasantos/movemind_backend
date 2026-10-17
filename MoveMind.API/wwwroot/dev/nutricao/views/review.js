@@ -11,7 +11,7 @@ const comparisonNutrients = [
 ];
 
 export function renderFoodComparison(m, food, select, { selected = false, disabled = false, itemNumber = 1 } = {}) {
-  const detail = m.candidateDetails.get(food.id);
+  const detail = m.candidateDetails.get(food.id) || (food.nutrientesPor100g?.length ? { ...food, nutrientes: food.nutrientesPor100g } : null);
   const combined = { ...food, ...detail };
   const description = foodDescription(combined);
   const unavailable = m.candidateErrors.has(food.id);
@@ -54,11 +54,11 @@ export function renderReview(m) {
   const locked = draft.uncertain || m.busy.has("mutation");
   return el("div", { class: "review-layout" },
     el("section", { class: "review-choices" },
-      el("header", { class: "review-heading" }, el("div", {}, el("h2", {}, "2. Escolha o que está no prato"),
-        el("p", { class: "muted" }, "Clique na opção que combina com o preparo. Os valores abaixo comparam a mesma quantidade: 100 g.")),
+      el("header", { class: "review-heading" }, el("div", {}, el("h2", {}, m.analysis?.versaoFluxo === 2 ? "Confira os alimentos identificados" : "2. Escolha o que está no prato"),
+        el("p", { class: "muted" }, m.analysis?.versaoFluxo === 2 ? "A melhor correspondência já está selecionada. Ajuste os gramas ou toque em Trocar alimento se precisar." : "Clique na opção que combina com o preparo. Os valores abaixo comparam a mesma quantidade: 100 g.")),
         draft.itens.some((item) => item.detectado && !item.revisado && item.incluido !== false && item.sugestoes.length) ?
           button("Pré-preencher sugestões", () => m.prefillReview(), { disabled: locked }) : null),
-      draft.itens.some((item) => item.detectado) ? el("small", { class: "prefill-help muted" },
+      m.analysis?.versaoFluxo !== 2 && draft.itens.some((item) => item.detectado) ? el("small", { class: "prefill-help muted" },
         "Pré-preencher escolhe a sugestão indicada ou a primeira opção de cada lista. Suas escolhas anteriores são mantidas; você pode trocar qualquer alimento.") : null,
       el("div", { class: "review-foods" }, draft.itens.map((item, index) => renderReviewItem(m, draft, item, index, locked))),
       button("Adicionar alimento que faltou", () => { draft.itens.push(createItem()); m.changed(); }, { disabled: locked || draft.itens.length >= 30 })),
@@ -71,7 +71,7 @@ export function renderReview(m) {
       el("ul", { class: "selected-foods", "aria-live": "off" }, selected.map((item) => {
         const food = m.candidateDetails.get(Number(item.alimentoId)) || item.alimentoSelecionado;
         return el("li", {}, el("strong", {}, item.kind === "catalogo" ? foodDescription(food || { nome: item.nomeCatalogo }) : item.descricao || "Alimento manual"),
-          el("span", { class: "muted" }, (item.gramas === "" ? "Informe a porção" : number(Number(item.gramas)) + " g") + " · " + (item.kind === "catalogo" ? "TBCA" : "Manual")));
+          el("span", { class: "muted" }, (item.gramas === "" ? "Informe a porção" : number(Number(item.gramas)) + " g") + " · " + (item.kind === "catalogo" ? "TBCA" : item.kind === "ia" ? "Estimativa da IA" : "Manual")));
       })),
       !selected.length ? el("p", { class: "muted" }, "Os alimentos aparecem aqui conforme você escolhe.") : null,
       field("Nome da refeição", el("input", { name: "review-meal-name", value: draft.descricao, maxLength: 255, disabled: locked,
@@ -109,6 +109,7 @@ function renderReviewItem(m, draft, item, index, locked) {
       button("Incluir novamente", () => { item.incluido = true; m.changed(); }, { disabled: locked })));
   const chosen = item.alimentoSelecionado || m.candidateDetails.get(Number(item.alimentoId));
   const candidates = [...new Map([...(chosen ? [chosen] : []), ...item.sugestoes].map((food) => [food.id, food])).values()];
+  const estimativa = item.kind === "ia";
   const manual = item.kind === "manual" && (item.revisado || !item.detectado);
   const visibleCandidates = item.revisado && !item.opcoesAbertas ? candidates.filter((food) => food.id === Number(item.alimentoId)) : candidates;
   return el("section", { class: "review-food", "aria-label": "Revisar " + (item.detectado?.nome || "alimento manual") },
@@ -120,6 +121,13 @@ function renderReviewItem(m, draft, item, index, locked) {
       field("Porção consumida (g)", el("input", { name: prefix + "-grams", type: "number", min: .001, max: 100000, step: .001,
         value: item.gramas, disabled: locked, onInput: (event) => { item.gramas = event.target.value; m.changed(); } }),
         item.detectado ? "Estimativa da foto; ajuste se necessário." : "Informe a quantidade consumida.")),
+    item.detectado?.motivo ? el("p", { class: "muted" }, item.detectado.motivo) : null,
+    item.detectado?.confiancaCorrelacao != null ? el("p", { class: "muted" }, "Confiança da correspondência: " + percent(item.detectado.confiancaCorrelacao)) : null,
+    item.detectado?.incertezas?.length ? el("p", { class: "muted" }, "Incertezas: " + item.detectado.incertezas.join("; ")) : null,
+    estimativa ? el("div", { class: "estimate-review form-stack" },
+      badge("Nutrientes estimados pela IA", "warning"),
+      el("p", {}, "Composição aproximada por 100 g. Revise o alimento e a porção antes de confirmar."),
+      nutrientTable(item.detectado?.nutrientesEstimadosPor100g || [])) : null,
     manual ? el("div", { class: "manual-review form-stack" },
       field("Nome do alimento", el("input", { name: prefix + "-manual-name", value: item.descricao, maxLength: 255, disabled: locked,
         onInput: (event) => { item.descricao = event.target.value; m.changed(); } })),
@@ -133,13 +141,13 @@ function renderReviewItem(m, draft, item, index, locked) {
         visibleCandidates.length ? visibleCandidates.map((food) => renderFoodComparison(m, food, () => {
           m.chooseFood({ ...food, ...m.candidateDetails.get(food.id) }, item.key, draft, false);
         }, { selected: item.revisado && Number(item.alimentoId) === food.id, disabled: locked, itemNumber: index + 1 })) :
-          empty("Nenhuma opção sugerida", "Busque pelo nome e preparo ou registre este alimento manualmente.")),
+          !estimativa ? empty("Nenhuma opção sugerida", "Busque pelo nome e preparo ou registre este alimento manualmente.") : null),
     el("div", { class: "review-alternatives actions" },
-      item.revisado && !manual && !item.opcoesAbertas ? button("Trocar alimento", () => { item.opcoesAbertas = true; m.changed(); }, { disabled: locked }) : null,
+      !manual && !item.opcoesAbertas || m.analysis?.versaoFluxo === 2 && !item.opcoesAbertas ? button("Trocar alimento", () => m.shell.run(() => m.openAlternatives(item), "", { busyKey: "alternatives" }), { disabled: locked || m.busy.has("alternatives") }) : null,
       button("Buscar outro alimento", () => m.openReviewSearch(item), { disabled: locked }),
       !manual ? button("Informar manualmente", () => {
-        item.kind = "manual"; item.alimentoId = ""; item.nomeCatalogo = ""; item.alimentoSelecionado = null;
-        item.revisado = true; item.alterarNutrientes = false; m.changed();
+        item.kind = "manual"; item.analiseItemId = null; item.alimentoId = ""; item.nomeCatalogo = ""; item.alimentoSelecionado = null;
+        item.revisado = true; item.alterarNutrientes = !!item.id; m.changed();
       }, { class: "button quiet", disabled: locked }) : item.sugestoes.length ? button("Voltar às sugestões", () => {
         item.kind = "catalogo"; item.revisado = false; m.changed();
       }, { class: "button quiet", disabled: locked }) : null,

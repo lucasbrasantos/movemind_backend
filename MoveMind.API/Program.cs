@@ -52,6 +52,7 @@ namespace MoveMind.API
             builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
             builder.Services.Configure<GeminiOptions>(config.GetSection("Gemini"));
             builder.Services.Configure<SupabaseOptions>(config.GetSection("Supabase"));
+            builder.Services.Configure<SeedNutricionalOptions>(builder.Configuration.GetSection("SeedNutricional"));
             builder.Services.Configure<AnaliseRefeicaoOptions>(config.GetSection("AnaliseRefeicao"));
 
             var jwtOptions = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
@@ -148,6 +149,7 @@ namespace MoveMind.API
             builder.Services.AddScoped<IRegistroAguaService, RegistroAguaService>();
             builder.Services.AddScoped<IRegistroSonoService, RegistroSonoService>();
             builder.Services.AddScoped<IAlimentoService, AlimentoService>();
+            builder.Services.AddScoped<NutricaoImportacaoService>();
             builder.Services.AddScoped<IRegistroRefeicaoService, RegistroRefeicaoService>();
             builder.Services.AddScoped<IAnaliseRefeicaoService, AnaliseRefeicaoService>();
             builder.Services.AddHttpClient<IImagemRefeicaoStorage, SupabaseImagemRefeicaoStorage>(client => client.Timeout = Timeout.InfiniteTimeSpan);
@@ -158,6 +160,7 @@ namespace MoveMind.API
 
             await ApplyMigrationsAsync(app.Services);
             await IdentitySeeder.SeedAsync(app.Services);
+            await NutricaoSeeder.SeedAsync(app.Services);
 
             if (app.Environment.IsDevelopment())
             {

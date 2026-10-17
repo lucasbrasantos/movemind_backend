@@ -6,13 +6,14 @@ existentes, começando pelo fluxo nutricional; não é a interface final do apli
 
 O usuário conecta uma conta real, envia uma foto, acompanha a análise, revisa
 alimentos e gramas, consulta a prévia e confirma explicitamente a refeição.
-Foto e refeição abre em modo simples: candidatos mostram descrição/preparo e
-composição por 100 g; um clique preenche o resumo. Pré-preencher é uma ação
-explícita e nunca grava a refeição. Busca e entrada manual acontecem na própria
+Foto e refeição abre em modo simples: no fluxo Novo, um principal por alimento
+já preenche o resumo, com descrição/preparo, fonte e composição por 100 g.
+Trocar alimento carrega alternativas sob demanda. No Legado, seleção e
+Pré-preencher continuam disponíveis. Nenhuma dessas ações grava a refeição. Busca e entrada manual acontecem na própria
 revisão; detalhes técnicos continuam disponíveis para inspecionar o contrato.
 Também pode registrar manualmente, consultar/editar/excluir o próprio histórico
-e inspecionar requisições e respostas. Gemini identifica; TBCA ou entrada manual
-fornecem a composição. Não calcular nutrientes no navegador.
+e inspecionar requisições e respostas. Gemini identifica e correlaciona. TBCA, entrada manual ou estimativa IA
+explicitamente identificada fornecem a composição. Preservar confirmação humana. Não calcular nutrientes no navegador.
 
 Executar no mesmo host da API em /dev/nutricao/, condicionado a
 DeveloperDashboard:Enabled. HTML, CSS e módulos JavaScript nativos. Sem

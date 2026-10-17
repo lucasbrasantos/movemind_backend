@@ -1,6 +1,6 @@
 # Alimentação: contratos, configuração e operação
 
-Implementado em 07–08/10/2026: foto privada → identificação Gemini → sugestões TBCA → revisão → confirmação → histórico nutricional. O catálogo e os nutrientes vêm do SQL Server; a IA identifica alimentos e estima porções, sem fornecer a composição nutricional. Open Food Facts, medidas domésticas e telas mobile ficam para outra etapa.
+Implementado em 07–08/10/2026: foto privada → identificação Gemini → sugestões TBCA → revisão → confirmação → histórico nutricional. Esse é o fluxo Legado. Em 09/10/2026, o fluxo Novo acrescentou correlação Gemini com a foto e candidatos TBCA em lote, um principal pré-selecionado e estimativa opcional identificada como IAEstimada. Consulte [Alimentação V2 e seeder](ALIMENTACAO-CORRELACAO-V2.md) para configuração e novos campos. Open Food Facts, medidas domésticas e telas mobile ficam para outra etapa.
 
 ## Configuração
 
@@ -14,7 +14,7 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
 {
   "Gemini": {
     "ApiKey": "CHAVE_DO_SERVIDOR",
-    "Model": "gemini-3.8-flash",
+    "Model": "gemini-3.5-flash-lite",
     "TimeoutSegundos": 180,
     "ThinkingLevel": "low",
     "MaxOutputTokens": 4096,
@@ -29,6 +29,8 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
     "UrlValidadeSegundos": 300
   },
   "AnaliseRefeicao": {
+    "Fluxo": "Novo",
+    "NovoFluxo": { "EstimativaIAHabilitada": true, "MaxCandidatosInternos": 15, "ProcessamentoLimiteSegundos": 240 },
     "IntervaloFilaSegundos": 2,
     "ProcessamentoLimiteSegundos": 120,
     "ExpiracaoHoras": 24,
@@ -40,7 +42,7 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
 
 Também podem ser usados `Gemini__ApiKey`, `Gemini__Model`, `Supabase__Url`, `Supabase__SecretKey` e `Supabase__Bucket` como variáveis de ambiente. O arquivo versionado contém apenas campos vazios para as credenciais Gemini/Supabase; os valores reais da configuração local não integram os commits. No cloud, configurar esses valores e `ConnectionStrings__Development` no ambiente do servidor. LocalDB depende do Windows; outros ambientes precisam de uma instância SQL Server acessível. A Secret Key fica exclusivamente no backend; o mobile recebe URLs temporárias após autorização MoveMind. A chave atual `sb_secret_` usa o header `apikey`; a chave legada JWT usa também `Authorization: Bearer`.
 
-`Gemini:TimeoutSegundos` aceita de 1 a 300 segundos, com default de 180 quando omitido. Um valor explícito no ambiente/appsettings prevalece. A recuperação de processamento usa o maior prazo entre `AnaliseRefeicao:ProcessamentoLimiteSegundos` (mínimo 120) e a soma dos timeouts Gemini + Supabase + 30 segundos; com 180 e 30, espera ao menos 240 segundos. Isso evita recuperar uma análise cuja chamada ainda está dentro do timeout permitido. A configuração local e suas credenciais não são sobrescritas ao alterar esses defaults.
+`Gemini:TimeoutSegundos` aceita de 1 a 300 segundos, com default de 180 quando omitido. Um valor explícito no ambiente/appsettings prevalece. A recuperação de processamento usa o maior prazo entre `AnaliseRefeicao:ProcessamentoLimiteSegundos` (mínimo 120) e a soma dos timeouts Gemini + Supabase + 30 segundos; com 180 e 30, espera ao menos 240 segundos. Esse cálculo atende ao Legado. No Novo, o prazo cobre até três chamadas Gemini, storage e margem; consulte o guia V2. Isso evita recuperar uma análise cujo processamento ainda está dentro do timeout permitido. A configuração local e suas credenciais não são sobrescritas ao alterar esses defaults.
 
 Criar o bucket **privado** `movemind-refeicoes`. O service verifica sua privacidade antes de upload, leitura e assinatura, recusando buckets públicos. A API permite JPEG (`.jpg`/`.jpeg`), PNG e WebP de até 5 MiB, verifica assinatura/estrutura do arquivo e limita dimensões a 32 milhões de pixels por padrão, com até 10000 pixels por lado. `AnaliseRefeicao:ImagemMaxPixels` configura o limite total (entre 1 e 100 milhões). Upload e worker usam o mesmo limite; resolução excedida, conteúdo inválido e MIME divergente retornam mensagens distintas. JPEG deve usar `image/jpeg` no campo multipart. PNG tem validação de CRC dos chunks. Imagens animadas WebP não são aceitas. A validação estrutural não substitui a decodificação feita pelo provedor.
 
@@ -48,11 +50,15 @@ Em 08/10/2026, foi identificado que o asset mobile `healthy-food-2.jpg` é um JP
 
 **Evolução proposta, ainda não implementada:** normalizar fotos de celular antes de armazenamento/inferência, com orientação EXIF aplicada, proporção preservada, lado maior inicialmente em 2048 pixels e JPEG com qualidade 85. Não recortar nem ampliar imagens menores; remover metadados desnecessários, incluindo localização. A política de limites de entrada, separada dos limites da imagem processada, e o decoder precisarão ser definidos para fotos de resolução maior, sem simplesmente decodificar imagens gigantes em paralelo. O mobile deverá reduzir antes do upload, e o servidor normalizar de forma consistente para outros clientes. Compressão reduz bytes de rede/storage; custo de inferência também depende da [política de resolução/tokens do Gemini](https://ai.google.dev/gemini-api/docs/media-resolution). As APIs atuais apenas validam/armazenam a imagem recebida.
 
-O Gemini usa REST `POST /v1beta/interactions`, JSON Schema, nível de raciocínio `low` e `store=false`. Base64 existe somente no corpo transitório da chamada; nenhum conteúdo binário/base64 é salvo no SQL Server. Referências: [Interactions API](https://ai.google.dev/gemini-api/docs/interactions-overview), [JSON estruturado](https://ai.google.dev/gemini-api/docs/structured-output), [modelo](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), [chaves Supabase](https://supabase.com/docs/guides/getting-started/api-keys).
+O Gemini usa REST `POST /v1beta/interactions`, JSON Schema, configuração de raciocínio compatível com o modelo e `store=false`. No fluxo Novo, o histórico e a imagem são reenviados nas etapas; definições das funções acompanham cada request. Base64 existe somente no corpo transitório da chamada; nenhum conteúdo binário/base64 é salvo no SQL Server. Referências: [Interactions API](https://ai.google.dev/gemini-api/docs/interactions-overview), [JSON estruturado](https://ai.google.dev/gemini-api/docs/structured-output), [modelos](https://ai.google.dev/gemini-api/docs/models), [chaves Supabase](https://supabase.com/docs/guides/getting-started/api-keys).
 
 Ausência de credenciais não impede a inicialização nem a prévia/confirmação manual. Novo upload retorna 503 quando as integrações não estão configuradas.
 
 ## Banco e migration
+
+A migration adicional `20261010000404_CorrelacaoRefeicoesV2` acrescenta metadados de
+processamento V2 e proveniência de estimativas. Gerada pelo CLI EF oficial e
+aplicada somente em `movemind_temp1`; detalhes no [guia V2](ALIMENTACAO-CORRELACAO-V2.md).
 
 `20261008023003_CicloAnaliseRefeicoes` foi **gerada pelo CLI oficial do EF Core 8.0.6**, conforme autorização posterior ao plano. O código gerado foi revisado para preencher dados legados antes dos índices, checks e FKs. Foi aplicada somente no `movemind_temp1`.
 
@@ -76,6 +82,10 @@ Add-Migration NomeDaMigration -Project MoveMind.DAO -StartupProject MoveMind.API
 ```
 
 ## Catálogo e importação TBCA
+
+Também existe o seeder .NET `NutricaoSeeder`, desligado por padrão. Ele lê o JSONL
+compactado incluído no backend, reconhece o hash da carga Python e retoma lotes
+interrompidos. Configuração em [Alimentação V2 e seeder](ALIMENTACAO-CORRELACAO-V2.md).
 
 O importador fica no repositório privado [movemind-tbca](https://github.com/lucasbrasantos/movemind-tbca/tree/lucas), com checkout local em `C:\tcc\tests\web-scraping-tbca`. `import_tbca_sqlserver.py` usa equivalências explícitas de componente **e unidade**. Lipídios, gordura de adição, açúcar total/adicionado, carboidratos total/disponível e energia kcal/kJ não colidem. Nomes, valores brutos, unidades, traços, fonte e lote continuam nas tabelas de origem.
 
@@ -102,6 +112,7 @@ Rotas usam JWT e o envelope `ResponseObject`: `isRequestSuccessful`, `message`, 
 | GET `/api/v1/alimentos` | `Pagina`, `TamanhoPagina`, `Busca`, `OrdenarPor=nome`, `Direcao`; catálogo paginado |
 | GET `/api/v1/alimentos/{id}` | Composição por 100 g, fonte e traços |
 | POST `/api/v1/me/registros/refeicoes/analises` | Multipart: `Imagem` + UUID `IdRequisicao`; 202 |
+| GET `/analises/{id}/alimentos/{itemId}/alternativas` | Até cinco alternativas V2, sob demanda, sem inferência |
 | GET `/analises/{id}` | Estado, datas UTC, alimentos detectados, porções, confiança, candidatos e avisos |
 | GET `/analises/requisicoes/{idRequisicao}` | Recuperar upload após resposta perdida |
 | POST `/analises/{id}/reprocessar` | JSON `{ "idRequisicao": "NOVO_UUID" }`; 202 |
@@ -123,7 +134,7 @@ O DTO de formulário multipart está em `MoveMind.API/Models/API`, pois `IFormFi
 
 ## Revisão, prévia e confirmação
 
-Exemplo de confirmação (na prévia, omitir `idRequisicao` e `analiseId`):
+Exemplo de confirmação (na prévia, omitir `idRequisicao`; manter `analiseId` quando houver estimativa vinculada à análise):
 
 ```json
 {
@@ -223,7 +234,7 @@ $env:MOVEMIND_SQL_TESTS = "true"
 dotnet test MoveMind.Tests/MoveMind.Tests.csproj -c Release --no-build --no-restore
 ```
 
-Os quatro testes SQL são opt-in e verificam exclusivamente `movemind_temp1`; sem a variável são reportados como ignorados. Exigem migrations aplicadas e o abacate TBCA importado. Criam fixtures próprias nesse banco. Testes de provedores usam handlers HTTP falsos, sem chamar Gemini/Supabase nem conter chaves reais.
+Os testes SQL são opt-in e verificam exclusivamente `movemind_temp1`; sem a variável são reportados como ignorados. Exigem migrations aplicadas e o abacate TBCA importado. Criam fixtures próprias nesse banco. Os testes de provedores usam handlers HTTP falsos. O teste real V2, documentado no [guia da correlação](ALIMENTACAO-CORRELACAO-V2.md), é opt-in separado e consome cota quando habilitado.
 
 Importador:
 
@@ -242,4 +253,6 @@ No fechamento de 08/10/2026, build Release sem erros/avisos, 60 testes xUnit com
 
 O tooling EF Core também confirmou ausência de alterações de modelo pendentes após a migration. Essa verificação emitiu os avisos existentes de default/sentinel de enums; eles não são erros de build nem exigem uma migration nesta entrega.
 
-Os testes comprovam o fluxo e os contratos. Precisão da estimativa visual de porção exige avaliação com fotos reais variadas; a interface deverá pedir revisão. Melhorias de correspondência e implementação/validação das telas mobile permanecem para as próximas etapas. Não foi executado scraping. A [coleção Postman e seu guia](../postman/README.md) também são versionados neste repositório para uso em outros ambientes.
+Em 09/10/2026, a correlação V2 e o seeder .NET foram validados: 147 testes xUnit passaram com SQL habilitado (um teste real opt-in ignorado), 32 testes Node passaram e o ciclo real completo foi exercitado com Gemini/Supabase, incluindo confirmação pelo playground e limpeza após exclusão. Build/publicação Release e ausência de alterações de modelo pendentes também foram conferidos. Detalhes e limites no [guia V2](ALIMENTACAO-CORRELACAO-V2.md).
+
+Os testes comprovam o fluxo e os contratos. Precisão da estimativa visual de porção e da correlação exige avaliação com fotos reais variadas; a interface pede revisão. Implementação/validação das telas mobile permanece para as próximas etapas. Não foi executado scraping. A [coleção Postman e seu guia](../postman/README.md) também são versionados neste repositório para uso em outros ambientes.

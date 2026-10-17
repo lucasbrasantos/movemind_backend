@@ -55,6 +55,18 @@ public class AlimentacaoTests
             if (Falha is not null) throw new IntegracaoAlimentacaoException(Falha);
             return Resultado;
         }
+        public async Task<SessaoIdentificacaoImagem2> IdentificarAsync2(byte[] imagem, string contentType, CancellationToken cancellationToken = default)
+        {
+            var r = await IdentificarAsync(imagem, contentType, cancellationToken);
+            return new() { Modelo = r.Modelo, Avisos = r.Avisos, Alimentos = r.Alimentos.Select(a => new AlimentoImagem2
+                { Nome = a.Nome, Preparo = a.Preparo, GramasEstimados = a.GramasEstimados, Confianca = a.Confianca }).ToArray() };
+        }
+        public Task<ResultadoCorrelacaoImagem2> CorrelacionarAsync2(SessaoIdentificacaoImagem2 sessao, Dictionary<Guid, AlimentoSugestaoDTO[]> candidatos, CancellationToken cancellationToken = default)
+            => Task.FromResult(new ResultadoCorrelacaoImagem2 { Itens = sessao.Alimentos.Select(a => new DecisaoCorrelacaoImagem2
+                { ItemId = a.ItemId, Decisao = candidatos[a.ItemId].Length > 0 ? "TBCA" : "RevisaoNecessaria", AlimentoId = candidatos[a.ItemId].FirstOrDefault()?.Id }).ToArray() });
+        public Task<EstimativaNutrientesImagem2[]> EstimarNutrientesAsync2(SessaoIdentificacaoImagem2 sessao, Guid[] itens, CancellationToken cancellationToken = default)
+            => Task.FromResult(Array.Empty<EstimativaNutrientesImagem2>());
+
     }
 
     internal sealed class Fixture : IAsyncDisposable

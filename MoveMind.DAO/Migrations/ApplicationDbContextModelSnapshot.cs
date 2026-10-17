@@ -929,6 +929,10 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
+                    b.Property<string>("EtapaProcessamento")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<bool>("ExclusaoFotoPendente")
                         .HasColumnType("bit");
 
@@ -973,6 +977,10 @@ namespace MoveMind.DAO.Migrations
                     b.Property<float?>("NivelConfianca")
                         .HasColumnType("real");
 
+                    b.Property<DateTime?>("ProcessamentoExpiraEmUtc")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
                     b.Property<DateTime?>("ProximaLimpezaEmUtc")
                         .HasColumnType("datetime2");
 
@@ -999,6 +1007,11 @@ namespace MoveMind.DAO.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("VersaoFluxo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Estado", "CriadaEmUtc");
@@ -1022,6 +1035,8 @@ namespace MoveMind.DAO.Migrations
                             t.HasCheckConstraint("CK_AnaliseImagemRefeicao_ReprocessamentosJson", "ISJSON([ReprocessamentosJson]) = 1");
 
                             t.HasCheckConstraint("CK_AnaliseImagemRefeicao_Tentativas", "[Tentativas] >= 0");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_VersaoFluxo", "[VersaoFluxo] IN (1,2)");
                         });
                 });
 
@@ -1213,6 +1228,9 @@ namespace MoveMind.DAO.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
 
+                    b.Property<string>("ProvenienciaJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("Quantidade")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
@@ -1247,13 +1265,15 @@ namespace MoveMind.DAO.Migrations
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Fibras", "[Fibras] IS NULL OR [Fibras] >= 0");
 
-                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA')");
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA','IAEstimada')");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Gorduras", "[Gorduras] IS NULL OR [Gorduras] >= 0");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Proteinas", "[Proteinas] IS NULL OR [Proteinas] >= 0");
+
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_ProvenienciaJson", "[ProvenienciaJson] IS NULL OR ISJSON([ProvenienciaJson]) = 1");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Quantidade", "[Quantidade] > 0");
 

@@ -5,7 +5,7 @@
 - Abrir um pull request de `lucas` para `master` exige confirmação explícita do usuário.
 - Consultar `git status` antes de editar e preservar alterações existentes.
 
-## Backend e alimentação — estado em 08/10/2026
+## Backend e alimentação — estado em 09/10/2026
 
 - .NET 8, EF Core/SQL Server, Identity/JWT. Controllers finos em `Areas/API/V1`,
   DTOs/Options em `MoveMind.DAO/Models/API`, interfaces em `IService` e services
@@ -16,15 +16,23 @@
   com `BackgroundService`, identificação Gemini, revisão, confirmação idempotente,
   snapshots, edição, exclusão, histórico e resumo diário. Consultar
   [docs/ALIMENTACAO-BACKEND.md](docs/ALIMENTACAO-BACKEND.md) antes de evoluir o fluxo.
-- Gemini identifica alimentos/porções/confiança; nutrientes vêm do catálogo ou de
-  entrada manual por 100 g. Gramas são a única unidade de porção nesta versão.
+- Dois fluxos selecionáveis por AnaliseRefeicao:Fluxo (Legado/Novo). Manter os
+  métodos originais intactos; V2 está nos partials .V2.cs, usando identificação
+  com function calling, busca em lote, correlação com foto/contexto e terceira
+  chamada opcional de estimativa. Um principal preenchido; alternativas sob demanda.
+  Confirmação humana obrigatória. Guia: [Alimentação V2](docs/ALIMENTACAO-CORRELACAO-V2.md).
+- Nutrientes vêm de TBCA, Manual ou IAEstimada; estimativa não se confunde com dado
+  do catálogo. Gramas e bases por 100 g. Preservar proveniência e snapshots nas edições.
 - Falhas Gemini expõem diagnóstico seguro e prazo de espera em `falha`; não há
   retry/fallback de modelo automático. Reprocessamento antecipado retorna 429
   com Retry-After. Consultar [diagnóstico e cotas](docs/GEMINI-DIAGNOSTICO-E-COTAS.md).
-- Ranking automático usa o nome curto; a busca manual considera nome e descrição,
-  incluindo equivalências `c/`/`s/` e `com`/`sem`. O playground compara preparo e nutrientes
-  por 100 g e mantém revisão/confirmação humanas. Melhorias do ranking, Open Food
-  Facts, normalização de imagens e telas mobile continuam pendentes.
+- Ranking V2 considera nome/descrição/preparo e sinônimos, com filtros para
+  preparo, receitas e partes de ovo. V1 mantém seu ranking. Open Food Facts,
+  normalização de imagens e telas mobile continuam pendentes.
+- NutricaoSeeder no bootstrap após migrations/Identity; SeedNutricional:Enabled
+  é false por padrão. Dataset gzip em MoveMind.API/Data/TBCA, fora de wwwroot.
+  Reutiliza fonte/lote/hash com o Python e checkpoint transacional; não executar
+  scraping. Outras fontes precisam de adapters próprios.
 - O importador/dataset estão no repo privado `lucasbrasantos/movemind-tbca`.
   A carga completa foi validada apenas no `movemind_temp1`; não assumir carga em `movemind`.
 - Nunca versionar chaves Gemini/Supabase, tokens, URLs assinadas ou imagens de usuários.

@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace MoveMind.DAO.Service
 {
-    public class GeminiIdentificacaoImagemRefeicaoService : IIdentificacaoImagemRefeicaoService
+    public partial class GeminiIdentificacaoImagemRefeicaoService : IIdentificacaoImagemRefeicaoService
     {
         private readonly HttpClient _http;
         private readonly GeminiOptions _options;

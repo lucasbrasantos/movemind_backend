@@ -1,0 +1,12 @@
+{
+  "alimentos": 5869,
+  "componentesBrutos": 240855,
+  "hashArquivo": "0281d4b9f190406216d531ae4728a5e55355d533e5aa4937b2c877c927235a2a",
+  "hashesAgregados": "56b219e23ef6ee0ce08ecb910972758a59056a1c84e0b1ee63d25abd70beac6d",
+  "primeiro": {
+    "codigo": "BRC0001C",
+    "hash": "be1f803bd8ccc4d29815b5fc0c56bb4c6f25c121c45496e661b1ee1ef8df8173",
+    "primeiroNutrienteHash": "1f8c6422e27b66db0a9f69c0d829e4e061e8ad82498fea0a6cad194f3354a59d",
+    "primeiraRelacaoHash": "952e99746f05fe0e713a354b8f0d4603e7148f5b60f52f61bfca8b60ffad3bfb"
+  }
+}

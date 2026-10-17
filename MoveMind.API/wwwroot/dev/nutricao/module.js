@@ -49,7 +49,7 @@ export class NutricaoModule {
       el("section", { class: "panel" }, empty("Sua API. Seus dados de teste.",
         "O playground opera os mesmos contratos do aplicativo. A foto só gera uma refeição depois da sua confirmação."),
       el("div", { class: "panel-body" }, button("Conectar à API", () => this.shell.dialog.showModal(), { class: "button primary" }))),
-      el("div", { class: "notice" }, "Gemini identifica os alimentos. TBCA fornece os nutrientes. Você revisa e confirma."));
+      el("div", { class: "notice" }, "Gemini identifica e correlaciona os alimentos. Nutrientes da TBCA ou estimativas identificadas. Você revisa e confirma."));
     const views = { overview: renderOverview, analysis: renderAnalysis, catalog: renderCatalog, meals: renderMeals, recovery: renderRecovery };
     return (views[section] || renderOverview)(this);
   }
@@ -114,7 +114,7 @@ export class NutricaoModule {
       item = draft.itens[0];
     if (!item && draft.itens.length >= 30) { this.shell.notify("A refeição aceita até 30 itens.", "error"); return; }
     if (!item) { item = createItem(); draft.itens.push(item); }
-    item.kind = "catalogo"; item.alimentoId = food.id; item.nomeCatalogo = foodDescription(food);
+    item.kind = "catalogo"; item.analiseItemId = null; item.alimentoId = food.id; item.nomeCatalogo = foodDescription(food);
     item.alimentoSelecionado = food; item.revisado = true; item.incluido = true;
     item.opcoesAbertas = false;
     if (!item.id) item.descricao = food.nome;
@@ -129,12 +129,22 @@ export class NutricaoModule {
       if (!item.detectado || item.revisado || item.incluido === false) continue;
       const food = item.sugestoes.find((candidate) => candidate.id === item.detectado.alimentoSugeridoId) || item.sugestoes[0];
       if (!food) continue;
-      item.kind = "catalogo"; item.alimentoId = food.id; item.nomeCatalogo = foodDescription(this.candidateDetails.get(food.id) || food);
+      item.kind = "catalogo"; item.analiseItemId = null; item.alimentoId = food.id; item.nomeCatalogo = foodDescription(this.candidateDetails.get(food.id) || food);
       item.alimentoSelecionado = food; item.revisado = true; item.opcoesAbertas = false; count++;
     }
     this.changed();
     this.shell.notify(count ? count + " alimento(s) pré-preenchido(s). Confira o preparo e os gramas antes de confirmar." :
       "Nenhuma sugestão pendente para pré-preencher. Use a busca ou informe o alimento manualmente.", "info");
+  }
+
+  async openAlternatives(item) {
+    item.opcoesAbertas = true; this.changed();
+    if (this.analysis?.versaoFluxo !== 2 || item.alternativasCarregadas) return;
+    const draft = this.draft, generation = this.api.client.generation;
+    const foods = await this.api.alternativas(draft.analiseId, item.detectado.itemId);
+    if (this.draft !== draft || generation !== this.api.client.generation) return;
+    item.sugestoes = [...new Map([...(item.alimentoSelecionado ? [item.alimentoSelecionado] : []), ...foods].map(f => [f.id, f])).values()];
+    item.alternativasCarregadas = true; this.changed();
   }
 
   async hydrateFoods(foods) {
@@ -198,7 +208,7 @@ export class NutricaoModule {
       }
       this.awaitingReview = null;
     }
-    if (analysis.estado === 4) this.hydrateFoods(analysis.alimentos.flatMap((food) => food.sugestoes || []));
+    if (analysis.estado === 4 && analysis.versaoFluxo !== 2) this.hydrateFoods(analysis.alimentos.flatMap((food) => food.sugestoes || []));
     if (analysis.idRequisicao) this.receipts.track("analise", analysis.idRequisicao, analysis.id);
     this.updatedAt = new Date().toISOString(); this.schedulePoll();
   }

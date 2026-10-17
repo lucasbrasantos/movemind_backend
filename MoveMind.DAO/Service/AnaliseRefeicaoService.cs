@@ -14,7 +14,7 @@ using System.Text.Json;
 
 namespace MoveMind.DAO.Service
 {
-    public class AnaliseRefeicaoService : IAnaliseRefeicaoService
+    public partial class AnaliseRefeicaoService : IAnaliseRefeicaoService
     {
         private readonly ApplicationDbContext _context;
         private readonly IImagemRefeicaoStorage _storage;
@@ -22,6 +22,7 @@ namespace MoveMind.DAO.Service
         private readonly IAlimentoService _alimentos;
         private readonly AnaliseRefeicaoOptions _options;
         private readonly int _processamentoLimiteSegundos;
+        private readonly int _processamentoNovoLimiteSegundos;
         private readonly ILogger<AnaliseRefeicaoService> _logger;
 
         public AnaliseRefeicaoService(ApplicationDbContext context, IImagemRefeicaoStorage storage,
@@ -35,6 +36,9 @@ namespace MoveMind.DAO.Service
             var tempoIntegracoes = Math.Clamp(geminiOptions.Value.TimeoutSegundos, 1, GeminiOptions.TimeoutMaximoSegundos)
                 + Math.Clamp(supabaseOptions.Value.TimeoutSegundos, 1, 300) + 30;
             _processamentoLimiteSegundos = Math.Max(Math.Clamp(_options.ProcessamentoLimiteSegundos, 120, 3600), tempoIntegracoes);
+            _processamentoNovoLimiteSegundos = Math.Max(Math.Clamp(_options.NovoFluxo.ProcessamentoLimiteSegundos, 240, 7200),
+                3 * Math.Clamp(geminiOptions.Value.TimeoutSegundos, 1, GeminiOptions.TimeoutMaximoSegundos)
+                + Math.Clamp(supabaseOptions.Value.TimeoutSegundos, 1, 300) + 30);
         }
 
         public async Task<ServiceResult<AnaliseRefeicaoResponseDTO>> CriarAsync(int usuarioId, Guid idRequisicao, byte[] imagem, string contentType, CancellationToken cancellationToken = default)
@@ -128,7 +132,7 @@ namespace MoveMind.DAO.Service
             var requisicoes = JsonSerializer.Deserialize<List<Guid>>(analise.ReprocessamentosJson) ?? [];
             if (requisicoes.Contains(request.IdRequisicao)) return ServiceResult<AnaliseRefeicaoResponseDTO>.Ok(Map(analise), statusCode: 202);
             var falhaAnterior = ObterFalha(analise);
-            if (analise.Estado == EstadoAnaliseRefeicao.Falhou && falhaAnterior?.TentarNovamenteEmUtc > DateTime.UtcNow)
+            if (falhaAnterior?.TentarNovamenteEmUtc > DateTime.UtcNow)
                 return ServiceResult<AnaliseRefeicaoResponseDTO>.New(false,
                     $"Aguarde até {falhaAnterior.TentarNovamenteEmUtc:O} antes de reprocessar. {falhaAnterior.AcaoRecomendada}",
                     Map(analise), ServiceResultType.Error, statusCode: 429);
@@ -140,6 +144,7 @@ namespace MoveMind.DAO.Service
             analise.IniciadaEmUtc = null; analise.FinalizadaEmUtc = null; analise.ResultadoJson = string.Empty;
             analise.NivelConfianca = null; analise.Versao = Guid.NewGuid();
             analise.ModeloIA = null;
+            analise.VersaoFluxo = 1; analise.EtapaProcessamento = null; analise.ProcessamentoExpiraEmUtc = null;
             try { await _context.SaveChangesAsync(cancellationToken); }
             catch (DbUpdateConcurrencyException)
             {
@@ -260,7 +265,7 @@ namespace MoveMind.DAO.Service
             var limite = agora.AddSeconds(-_processamentoLimiteSegundos);
             var incompletas = await _context.AnalisesImagemRefeicao.Where(a => a.Estado != EstadoAnaliseRefeicao.Confirmada
                 && a.Estado != EstadoAnaliseRefeicao.Cancelada && a.Estado != EstadoAnaliseRefeicao.Expirada
-                && (a.ExpiraEmUtc <= agora || a.Estado == EstadoAnaliseRefeicao.Processando && a.IniciadaEmUtc < limite
+                && (a.ExpiraEmUtc <= agora || a.Estado == EstadoAnaliseRefeicao.Processando && (a.VersaoFluxo == 2 ? a.ProcessamentoExpiraEmUtc <= agora : a.IniciadaEmUtc < limite)
                     || a.Estado == EstadoAnaliseRefeicao.RecebendoImagem && a.CriadaEmUtc < limite))
                 .OrderBy(a => a.Id).Take(100).ToArrayAsync(cancellationToken);
             foreach (var analise in incompletas)
@@ -338,12 +343,17 @@ namespace MoveMind.DAO.Service
             if (falha.Modelo is not null) analise.ModeloIA = falha.Modelo;
         }
 
-        private static bool PodeReprocessar(AnaliseImagemRefeicao analise) => analise.Estado == EstadoAnaliseRefeicao.Falhou
-            && analise.FalhaRecuperavel && analise.ImagemDisponivel && analise.ImagemObjeto is not null && !analise.ExclusaoFotoPendente && analise.ExpiraEmUtc > DateTime.UtcNow
+        private static bool PodeReprocessar(AnaliseImagemRefeicao analise) =>
+            (analise.Estado == EstadoAnaliseRefeicao.Falhou && analise.FalhaRecuperavel
+                || analise.Estado == EstadoAnaliseRefeicao.AguardandoConfirmacao && analise.VersaoFluxo == 2 && ObterFalha(analise)?.Recuperavel == true)
+            && analise.ImagemDisponivel && analise.ImagemObjeto is not null && !analise.ExclusaoFotoPendente && analise.ExpiraEmUtc > DateTime.UtcNow
             && !(ObterFalha(analise)?.TentarNovamenteEmUtc > DateTime.UtcNow);
 
         private static FalhaAnaliseRefeicaoDTO? ObterFalha(AnaliseImagemRefeicao analise)
         {
+            if (analise.Estado == EstadoAnaliseRefeicao.AguardandoConfirmacao && analise.VersaoFluxo == 2)
+                try { return JsonSerializer.Deserialize<ResultadoAnaliseRefeicao2>(analise.ResultadoJson)?.FalhasEtapas.FirstOrDefault(); }
+                catch (JsonException) { return null; }
             if (analise.Estado != EstadoAnaliseRefeicao.Falhou) return null;
             if (!string.IsNullOrEmpty(analise.ResultadoJson))
                 try
@@ -358,9 +368,11 @@ namespace MoveMind.DAO.Service
         private static AnaliseRefeicaoResponseDTO Map(AnaliseImagemRefeicao analise)
         {
             ResultadoAnalise? resultado = null;
+            ResultadoAnaliseRefeicao2? novo = null;
             if (analise.Estado is EstadoAnaliseRefeicao.AguardandoConfirmacao or EstadoAnaliseRefeicao.Confirmada && !string.IsNullOrEmpty(analise.ResultadoJson))
             {
-                try { resultado = JsonSerializer.Deserialize<ResultadoAnalise>(analise.ResultadoJson); } catch (JsonException) { /* Formato legado preservado. */ }
+                try { resultado = JsonSerializer.Deserialize<ResultadoAnalise>(analise.ResultadoJson);
+                    if (analise.VersaoFluxo == 2) novo = JsonSerializer.Deserialize<ResultadoAnaliseRefeicao2>(analise.ResultadoJson); } catch (JsonException) { /* Formato legado preservado. */ }
             }
             return new AnaliseRefeicaoResponseDTO
             {
@@ -368,7 +380,12 @@ namespace MoveMind.DAO.Service
                 CriadaEmUtc = Utc(analise.CriadaEmUtc), IniciadaEmUtc = Utc(analise.IniciadaEmUtc), FinalizadaEmUtc = Utc(analise.FinalizadaEmUtc), ExpiraEmUtc = Utc(analise.ExpiraEmUtc),
                 RegistroRefeicaoId = analise.RegistroRefeicaoId, CodigoFalha = analise.CodigoFalha, PodeReprocessar = PodeReprocessar(analise),
                 ModeloIA = analise.ModeloIA, Falha = ObterFalha(analise),
-                Alimentos = resultado?.Alimentos ?? [], Avisos = resultado?.Avisos ?? []
+                Alimentos = resultado?.Alimentos ?? [], Avisos = resultado?.Avisos ?? [],
+                VersaoFluxo = analise.VersaoFluxo, EtapaProcessamento = analise.EtapaProcessamento,
+                ResultadoParcial = novo?.ResultadoParcial ?? false, FalhasEtapas = novo?.FalhasEtapas ?? [],
+                DataHoraSugerida = analise.VersaoFluxo == 2 ? HorarioBrasilia.Normalizar(Utc(analise.CriadaEmUtc)) : null,
+                CategoriaSugerida = analise.VersaoFluxo == 2 ? RefeicaoSugestoes.Categoria(HorarioBrasilia.Normalizar(Utc(analise.CriadaEmUtc))) : null,
+                ObservacoesSugeridas = novo?.ObservacoesSugeridas
             };
         }
 

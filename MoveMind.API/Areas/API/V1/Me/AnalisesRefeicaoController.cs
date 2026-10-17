@@ -54,6 +54,15 @@ namespace MoveMind.API.Areas.API.V1.Me
             return this.CreateResponse(await _service.ObterAsync(usuarioId.Value, id, cancellationToken));
         }
 
+        [HttpGet("{id:int}/alimentos/{itemId:guid}/alternativas")]
+        [ProducesResponseType(typeof(ResponseObject<AlimentoSugestaoDTO[]>), 200)]
+        public async Task<IActionResult> Alternativas(int id, Guid itemId, CancellationToken cancellationToken)
+        {
+            var usuarioId = this.GetUsuarioId();
+            if (!usuarioId.HasValue) return this.CreateResponse(ServiceResult<AlimentoSugestaoDTO[]>.Unauthorized("Sessao invalida."));
+            return this.CreateResponse(await _service.AlternativasAsync(usuarioId.Value, id, itemId, cancellationToken));
+        }
+
         [HttpGet("requisicoes/{idRequisicao:guid}")]
         [ProducesResponseType(typeof(ResponseObject<AnaliseRefeicaoResponseDTO>), 200)]
         public async Task<IActionResult> ObterPorRequisicao(Guid idRequisicao, CancellationToken cancellationToken)

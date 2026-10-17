@@ -10,7 +10,9 @@ menores, o inspetor desce. Sem hero, gradientes, vidro ou números fictícios.
 
 Foto e refeição privilegia a revisão humana: envio compacto, descrição completa
 de cada candidato, comparação nutricional na mesma base e resumo ao lado.
-Selecionar recolhe as alternativas; Trocar alimento reabre a lista. A escolha
+O fluxo Novo mostra o principal preenchido; alternativas são carregadas sob
+Trocar alimento. Fonte estimada tem aviso próprio e composição por 100 g.
+Selecionar recolhe a lista, preservando rascunho e porções durante polling. A escolha
 destacada mantém seu preparo por extenso, com o ID apenas nos detalhes técnicos.
 Em telas estreitas, o resumo vem após a lista. Status e avisos ficam fixos no
 canto inferior, com expansão, dispensa de aviso e fechamento; o fim da página

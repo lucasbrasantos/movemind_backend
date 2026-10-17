@@ -69,12 +69,12 @@ function renderItem(m, draft, item, index) {
   const prefix = "item-" + item.key + "-";
   const set = (prop) => (event) => { item[prop] = event.target.value; };
   const kind = el("select", { name: prefix + "kind", value: item.kind, onChange: (event) => {
-    item.kind = event.target.value;
+    item.kind = event.target.value; item.analiseItemId = null;
     item.revisado = item.kind === "manual" || !!item.alimentoId;
-    if (item.kind === "manual") { item.alimentoId = ""; item.alterarNutrientes = false; }
+    if (item.kind === "manual") { item.alimentoId = ""; item.alterarNutrientes = !!item.id; }
     m.changed();
   } }, el("option", { value: "catalogo", selected: item.kind === "catalogo" }, "Catálogo TBCA"),
-    el("option", { value: "manual", selected: item.kind === "manual" }, "Manual"));
+    el("option", { value: "manual", selected: item.kind === "manual" }, "Manual"), item.kind === "ia" ? el("option", { value: "ia", selected: true }, "Estimativa da IA · base histórica") : null);
   const itemFields = el("div", { class: "form-grid" }, field("Origem dos nutrientes", kind),
     field("Porção consumida (g)", el("input", { name: prefix + "grams", type: "number", value: item.gramas,
       min: .001, max: 100000, step: .001, required: true, onInput: set("gramas") })));
@@ -99,6 +99,8 @@ function renderItem(m, draft, item, index) {
         if (!Number.isInteger(Number(item.alimentoId)) || Number(item.alimentoId) < 1) throw new Error("Informe um ID válido.");
         await m.showFood(item.alimentoId); m.shell.navigate("catalog");
       }, "", { busyKey: "food" }))));
+  } else if (item.kind === "ia") {
+    itemFields.append(el("p", { class: "notice warning" }, "Nutrientes estimados pela IA. Alterar os gramas mantém a composição histórica; para substituir, escolha Catálogo TBCA ou Manual."));
   } else {
     itemFields.append(field("Nome do alimento", el("input", { name: prefix + "description", value: item.descricao, maxLength: 255,
       required: true, onInput: set("descricao") })),

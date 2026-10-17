@@ -24,7 +24,14 @@ namespace MoveMind.API.Workers
                     await using (var scope = _scopeFactory.CreateAsyncScope())
                         await scope.ServiceProvider.GetRequiredService<IAnaliseRefeicaoService>().ManutencaoAsync(stoppingToken);
                     await using (var scope = _scopeFactory.CreateAsyncScope())
-                        await scope.ServiceProvider.GetRequiredService<IAnaliseRefeicaoService>().ProcessarProximaAsync(stoppingToken);
+                    {
+                        var service = scope.ServiceProvider.GetRequiredService<IAnaliseRefeicaoService>();
+                        if (_options.Fluxo.Equals("Novo", StringComparison.OrdinalIgnoreCase))
+                            await service.ProcessarProximaAsync2(stoppingToken);
+                        else if (_options.Fluxo.Equals("Legado", StringComparison.OrdinalIgnoreCase))
+                            await service.ProcessarProximaAsync(stoppingToken);
+                        else throw new InvalidOperationException("AnaliseRefeicao:Fluxo deve ser Legado ou Novo.");
+                    }
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
                 catch (Exception ex)

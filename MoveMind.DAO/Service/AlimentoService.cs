@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 namespace MoveMind.DAO.Service
 {
-    public class AlimentoService : IAlimentoService
+    public partial class AlimentoService : IAlimentoService
     {
         private readonly ApplicationDbContext _context;
         private static readonly Regex AbreviacoesPreparo = new(@"\b([cs])\s*/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);

@@ -29,10 +29,17 @@ Confira a infraestrutura existente antes de criar contêineres/serviços novos:
   privado. Nunca colocar esses segredos no JavaScript, logs ou Git.
 - A ausência dos provedores permite prévia/registro manual, mas upload/IA
   dependem das credenciais e conectividade reais.
-- Confira se essa base cloud tem o catálogo TBCA. A carga validada localmente
-  em movemind_temp1 não significa que o cloud já o possui. Não executar scraping;
-  dados/importador ficam no repositório privado movemind-tbca. Não importar a
-  base completa novamente sem uma instrução minha específica.
+- Selecione AnaliseRefeicao__Fluxo=Novo e Gemini__Model=gemini-3.5-flash-lite.
+  A análise usa duas chamadas em lote e uma terceira opcional para estimativas.
+  Configure AnaliseRefeicao__NovoFluxo__EstimativaIAHabilitada conforme o teste.
+- O backend inclui Data/TBCA/alimentos_tbca.jsonl.gz fora de wwwroot. Em uma
+  base cloud de teste sem catálogo, habilite SeedNutricional__Enabled=true.
+  O NutricaoSeeder roda após migrations/Identity, sem Python nem scraping.
+  Reconhece fonte + hash da carga já concluída e não a duplica; retoma checkpoints
+  de cargas interrompidas. Depois da carga, pode desativar o toggle. Este seed
+  completo inicial ainda precisa ser conferido nesse ambiente; não foi feito deploy.
+  Novas fontes com outro formato precisam de adapter específico.
+  Guia: docs/ALIMENTACAO-CORRELACAO-V2.md.
 
 Na pasta da solução, restaure e compile o projeto MoveMind.API. Execute-o com
 dotnet run --project MoveMind.API/MoveMind.API.csproj --no-launch-profile
@@ -41,7 +48,7 @@ Use as variáveis do ambiente, sem copiar as chaves locais do appsettings.json.
 
 Para acessar: abrir /dev/nutricao/ e conectar email/senha de uma conta MoveMind
 da base desse ambiente ou JWT obtido pelo login. O playground chama os endpoints
-atuais autenticados: foto → fila SQL → Gemini → candidatos TBCA → revisão →
+atuais autenticados: foto → fila SQL → Gemini → TBCA em lote → correlação com a foto → revisão →
 prévia → confirmação → histórico → edição/exclusão e resumo diário.
 O usuário sempre confirma; a interface não grava uma refeição automaticamente.
 

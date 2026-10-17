@@ -17,6 +17,7 @@ export class NutricaoApi {
   }
   analise(id, options) { return this.client.request(base + "/analises/" + id, options); }
   analisePorRequisicao(id) { return this.client.request(base + "/analises/requisicoes/" + id); }
+  alternativas(id, itemId) { return this.client.request(base + "/analises/" + id + "/alimentos/" + itemId + "/alternativas"); }
   fotoAnalise(id) { return this.client.request(base + "/analises/" + id + "/foto"); }
   reprocessar(id, idRequisicao) { return this.client.request(base + "/analises/" + id + "/reprocessar", { method: "POST", body: { idRequisicao } }); }
   cancelar(id) { return this.client.request(base + "/analises/" + id, { method: "DELETE" }); }
