@@ -1,6 +1,6 @@
 import { el, badge, table, button, empty, panel } from "../../core/dom.js";
 import { number, quantity, technicalDate, civilDate, percent } from "../../core/format.js";
-import { stateTone, ESTADOS, foodDescription } from "../model.js";
+import { stateTone, ESTADOS, foodDescription, foodResolution } from "../model.js";
 
 export const pageHeading = (title, description, actions = []) => el("header", { class: "page-heading" },
   el("div", {}, el("h1", {}, title), el("p", {}, description)), el("div", { class: "actions" }, actions));
@@ -55,6 +55,8 @@ export function analysisDetails(analysis, observed, details = new Map()) {
     el("section", { class: "data-section" }, el("h3", {}, "Dados da análise"), keyValues([
       ["ID / UUID", el("span", { class: "mono" }, "#" + analysis.id + " / " + (analysis.idRequisicao || "—"))],
       ["Estado", badge(analysis.estadoNome, stateTone(analysis.estado))],
+      ["Implementação", analysis.versaoImplementacao || (analysis.versaoFluxo === 2 ? "2.0" : "1.0")],
+      ["Etapas executadas", analysis.etapasExecutadas?.join(" → ") || "Sem diagnóstico de etapas neste registro"],
       ["Criada", technicalDate(analysis.criadaEmUtc)], ["Iniciada", technicalDate(analysis.iniciadaEmUtc)],
       ["Finalizada", technicalDate(analysis.finalizadaEmUtc)], ["Expiração", technicalDate(analysis.expiraEmUtc)],
       ["Refeição", analysis.registroRefeicaoId ? "#" + analysis.registroRefeicaoId : "Ainda não confirmada"],
@@ -72,10 +74,17 @@ export function analysisDetails(analysis, observed, details = new Map()) {
     analysis.avisos?.length ? el("div", { class: "notice warning" }, analysis.avisos.map((message) => el("p", {}, message))) : null,
     el("section", { class: "data-section" }, el("h3", {}, "Alimentos identificados"), analysis.alimentos?.length ? el("div", { class: "detected-list" }, analysis.alimentos.map((food) =>
       el("div", { class: "detected-row" }, el("strong", {}, food.nome),
+        el("p", {}, foodResolution(food)),
+        analysis.versaoImplementacao === "2.1" ? keyValues([
+          ["Alimento base / forma", [food.alimentoBase, food.forma].filter(Boolean).join(" / ")],
+          ["Ingredientes visíveis", food.ingredientesVisiveis?.join(", ")],
+          ["Motivo", food.codigoMotivo], ["Estimativa solicitada", food.estimativaSolicitada ? "Sim" : "Não"],
+          ["Estimativa concluída", food.estimativaConcluida ? "Sim" : "Não"], ["Diagnóstico da estimativa", food.motivoEstimativa]
+        ]) : null,
         el("p", { class: "muted" }, (food.preparo || "Preparo não informado") + " · " + quantity(food.gramasEstimados, "g") + " estimados · confiança " + percent(food.confianca)),
-        food.sugestoes?.length ? table(["Candidato TBCA", "ID", "Correspondência"], food.sugestoes.map((candidate) => [
+        food.alimentoPrincipal || food.sugestoes?.length ? table(["Candidato TBCA", "ID", "Correspondência"], (food.alimentoPrincipal ? [food.alimentoPrincipal] : food.sugestoes).map((candidate) => [
           foodDescription(details.get(candidate.id) || candidate), String(candidate.id), badge(candidate.correspondenciaExata ? "Nome exato" : "Sugestão", candidate.correspondenciaExata ? "success" : "neutral")
-        ])) : el("p", { class: "muted" }, "Sem equivalente sugerido. Use a busca ou registre manualmente."))))
+        ])) : null)))
       : empty("Nenhum alimento retornado", "Se a análise terminou, você pode montar a refeição manualmente.")));
 }
 export function pagination(result, onPage) {

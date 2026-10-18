@@ -28,7 +28,7 @@ public class AlimentoV2BuscaTests
                 CodigoExterno = Guid.NewGuid().ToString("N"), HashOrigem = Guid.NewGuid().ToString("N"), PayloadBruto = "{}", Ativo = true,
                 Alimento = new Alimento { Nome = nome, Descricao = descricao, Ativo = true } });
         }
-        await f.Context.SaveChangesAsync();
+        await f.Context.SaveChangesAsync(); await f.Indexar();
         var requests = new[] { new AlimentoImagem2 { Nome = "Ovo cozido", Preparo = "Cozido" },
             new AlimentoImagem2 { Nome = "Clara de ovo", Preparo = "Cozida" },
             new AlimentoImagem2 { Nome = "Tomate cereja", Preparo = "Cru" },

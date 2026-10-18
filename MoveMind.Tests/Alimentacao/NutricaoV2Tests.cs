@@ -25,6 +25,7 @@ public class NutricaoV2Tests
         public int Chamadas;
         public string? FalharEtapa;
         public bool Estimar;
+        public Func<AlimentoImagem2, DecisaoCorrelacaoImagem2>? Evidencias;
         public Func<Task>? DepoisCorrelacao;
         public AlimentoImagem2[] Alimentos = [new() { Nome = "Abacate", GramasEstimados = 150, Confianca = .9m }];
         public Task<IdentificacaoImagemRefeicao> IdentificarAsync(byte[] i, string t, CancellationToken ct = default) => throw new InvalidOperationException("Legado nao deve ser chamado.");
@@ -34,8 +35,9 @@ public class NutricaoV2Tests
         {
             Chamadas++; if (FalharEtapa == "Correlacao") throw new IntegracaoAlimentacaoException("GEMINI_INDISPONIVEL");
             if (DepoisCorrelacao is not null) await DepoisCorrelacao();
-            return new() { Itens = s.Alimentos.Select(a => new DecisaoCorrelacaoImagem2 { ItemId = a.ItemId,
-                Decisao = Estimar ? "EstimarIA" : candidatos[a.ItemId].Length > 0 ? "TBCA" : "RevisaoNecessaria",
+            return new() { Itens = s.Alimentos.Select(a => Evidencias?.Invoke(a) ?? new DecisaoCorrelacaoImagem2 { ItemId = a.ItemId,
+                CandidatoAdequado = !Estimar && candidatos[a.ItemId].Length > 0, IdentidadeSuficiente = true,
+                ComposicaoSuficienteParaEstimar = Estimar, CodigoMotivo = Estimar ? "SEM_EQUIVALENTE_ADEQUADO" : candidatos[a.ItemId].Length > 0 ? "CANDIDATO_ADEQUADO" : "COMPOSICAO_INSUFICIENTE",
                 AlimentoId = Estimar ? null : candidatos[a.ItemId].FirstOrDefault()?.Id, Confianca = .8m }).ToArray() };
         }
         public Task<EstimativaNutrientesImagem2[]> EstimarNutrientesAsync2(SessaoIdentificacaoImagem2 s, Guid[] ids, CancellationToken ct = default)
@@ -45,9 +47,61 @@ public class NutricaoV2Tests
                 Hipoteses = ["Receita aproximada"], Nutrientes = [new() { Codigo = "ENERGIA_KCAL", QuantidadePor100g = 120 }] }).ToArray());
         }
     }
-    private static AnaliseRefeicaoService Service(AlimentacaoTests.Fixture f, IA ia) => new(f.Context, f.Fotos, ia, f.Catalogo,
-        Options.Create(new AnaliseRefeicaoOptions()), NullLogger<AnaliseRefeicaoService>.Instance,
+    private static AnaliseRefeicaoService Service(AlimentacaoTests.Fixture f, IA ia, bool estimativa = true) => new(f.Context, f.Fotos, ia, f.Catalogo,
+        Options.Create(new AnaliseRefeicaoOptions { NovoFluxo = new() { EstimativaIAHabilitada = estimativa } }), NullLogger<AnaliseRefeicaoService>.Instance,
         Options.Create(new GeminiOptions { TimeoutSegundos = 60 }), Options.Create(new SupabaseOptions()));
+
+    [Fact]
+    public async Task FalhaNaIdentificacaoPreservaMarcadorDaImplementacaoSemExporAlimentos()
+    {
+        await using var f = new AlimentacaoTests.Fixture(); await f.Seed(); var ia = new IA { FalharEtapa = "Identificacao" };
+        var service = Service(f, ia); var id = (await service.CriarAsync(1, Guid.NewGuid(), AlimentacaoTests.Png, "image/png")).Data!.Id;
+        await service.ProcessarProximaAsync2(); var response = (await service.ObterAsync(1, id)).Data!;
+        Assert.Equal("2.1", response.VersaoImplementacao); Assert.Equal(EstadoAnaliseRefeicao.Falhou, response.Estado); Assert.Empty(response.Alimentos);
+    }
+
+    [Fact]
+    public async Task MesmoPratoTemTbcaEstimativaERevisaoComUmaTerceiraChamadaSeletiva()
+    {
+        await using var f = new AlimentacaoTests.Fixture(); await f.Seed();
+        var ia = new IA { Alimentos = [new() { Nome = "Abacate", GramasEstimados = 100 },
+            new() { Nome = "Torrada com tomate e queijo", AlimentoBase = "Pao", Forma = "Torrada", IngredientesVisiveis = ["Tomate", "Queijo"], GramasEstimados = 60 },
+            new() { Nome = "Mistura indefinida", GramasEstimados = null }] };
+        ia.Evidencias = a => new() { ItemId = a.ItemId, CandidatoAdequado = a.Nome == "Abacate", AlimentoId = a.Nome == "Abacate" ? 1 : null,
+            IdentidadeSuficiente = a.Nome != "Mistura indefinida", ComposicaoSuficienteParaEstimar = a.Nome != "Mistura indefinida",
+            CodigoMotivo = a.Nome == "Abacate" ? "CANDIDATO_ADEQUADO" : a.Nome == "Mistura indefinida" ? "IDENTIDADE_INSUFICIENTE" : "SEM_EQUIVALENTE_ADEQUADO" };
+        var service = Service(f, ia); var id = (await service.CriarAsync(1, Guid.NewGuid(), AlimentacaoTests.Png, "image/png")).Data!.Id;
+        await service.ProcessarProximaAsync2(); var response = (await service.ObterAsync(1, id)).Data!;
+        Assert.Equal("2.1", response.VersaoImplementacao); Assert.Equal(3, ia.Chamadas);
+        Assert.Equal(new[] { "Identificacao", "Catalogo", "Correlacao", "Estimativa" }, response.EtapasExecutadas);
+        Assert.Equal("TBCA", response.Alimentos[0].FonteDados); Assert.False(response.Alimentos[0].EstimativaSolicitada);
+        Assert.Equal("IAEstimada", response.Alimentos[1].FonteDados); Assert.True(response.Alimentos[1].EstimativaConcluida);
+        Assert.Equal("CONCLUIDA", response.Alimentos[1].MotivoEstimativa); Assert.False(response.Alimentos[1].RequerRevisao);
+        Assert.Equal("RevisaoNecessaria", response.Alimentos[2].Decisao); Assert.False(response.Alimentos[2].EstimativaSolicitada);
+        Assert.True(response.ResultadoParcial); Assert.Empty(f.Context.RegistrosRefeicao);
+    }
+
+    [Fact]
+    public async Task FlagDesativadaInformaPorqueNaoHouveTerceiraChamada()
+    {
+        await using var f = new AlimentacaoTests.Fixture(); await f.Seed(); var ia = new IA { Estimar = true };
+        var service = Service(f, ia, false); var id = (await service.CriarAsync(1, Guid.NewGuid(), AlimentacaoTests.Png, "image/png")).Data!.Id;
+        await service.ProcessarProximaAsync2(); var item = Assert.Single((await service.ObterAsync(1, id)).Data!.Alimentos);
+        Assert.Equal(2, ia.Chamadas); Assert.Equal("DESABILITADA", item.MotivoEstimativa); Assert.False(item.EstimativaSolicitada); Assert.True(item.RequerRevisao);
+    }
+
+    [Fact]
+    public async Task FalhaDeIndicePreservaIdentificacaoSemSimularAusenciaOuDispararEstimativa()
+    {
+        await using var f = new AlimentacaoTests.Fixture(); await f.Seed();
+        var alimento = await f.Context.Alimentos.SingleAsync(); alimento.VersaoIndiceBusca = 0; await f.Context.SaveChangesAsync();
+        var ia = new IA { Estimar = true }; var service = Service(f, ia);
+        var id = (await service.CriarAsync(1, Guid.NewGuid(), AlimentacaoTests.Png, "image/png")).Data!.Id;
+        await service.ProcessarProximaAsync2(); var response = (await service.ObterAsync(1, id)).Data!;
+        Assert.Equal(1, ia.Chamadas); Assert.Equal("INDICE_CATALOGO_INDISPONIVEL", Assert.Single(response.FalhasEtapas).Codigo);
+        Assert.Equal("FALHA_TECNICA", Assert.Single(response.Alimentos).CodigoMotivo);
+        Assert.False(response.Alimentos[0].EstimativaSolicitada); Assert.True(response.ResultadoParcial);
+    }
 
     [Fact]
     public async Task ExataAindaCorrelacionaEExibeUmPrincipalSemConfirmar()

@@ -316,6 +316,11 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<int>("VersaoIndiceBusca")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("CodigoBarras")
@@ -323,6 +328,8 @@ namespace MoveMind.DAO.Migrations
                         .HasFilter("[CodigoBarras] IS NOT NULL");
 
                     b.HasIndex("Nome");
+
+                    b.HasIndex("VersaoIndiceBusca", "Id");
 
                     b.ToTable("Alimento", (string)null);
                 });
@@ -396,6 +403,8 @@ namespace MoveMind.DAO.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AlimentoId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AlimentoId"), new[] { "FonteId", "Ativo", "CodigoExterno" });
 
                     b.HasIndex("ImportacaoLoteId");
 
@@ -484,6 +493,8 @@ namespace MoveMind.DAO.Migrations
 
                     b.HasIndex("AlimentoId", "NutrienteId")
                         .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AlimentoId", "NutrienteId"), new[] { "Ativo", "FontePrincipalId", "AlimentoFonteId", "NutrienteFonteId", "QuantidadePor100g", "PossuiTrace" });
 
                     b.ToTable("AlimentoNutriente", null, t =>
                         {
@@ -578,6 +589,29 @@ namespace MoveMind.DAO.Migrations
                             t.HasCheckConstraint("CK_AlimentoNutrienteFonte_QuantidadePorPorcao", "[QuantidadePorPorcao] IS NULL OR [QuantidadePorPorcao] >= 0");
 
                             t.HasCheckConstraint("CK_AlimentoNutrienteFonte_ValorNumerico", "[ValorNumerico] IS NULL OR [ValorNumerico] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.AlimentoTermoBusca", b =>
+                {
+                    b.Property<int>("AlimentoId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Tipo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Termo")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("AlimentoId", "Tipo", "Termo");
+
+                    b.HasIndex("Termo", "Tipo", "AlimentoId");
+
+                    b.ToTable("AlimentoTermoBusca", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AlimentoTermoBusca_Tipo", "[Tipo] IN (1,2,3)");
                         });
                 });
 
@@ -2031,6 +2065,17 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("ImportacaoLote");
 
                     b.Navigation("NutrienteFonte");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.AlimentoTermoBusca", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Nutricao.Alimento", "Alimento")
+                        .WithMany()
+                        .HasForeignKey("AlimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Alimento");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.CacheNutricional", b =>

@@ -183,6 +183,7 @@ namespace MoveMind.DAO.Service
             }
             lote.TotalRegistros = checkpoint;
             lote.PayloadResumoJson = JsonSerializer.Serialize(new { perfil = "TbcaJsonl", checkpoint });
+            await AlimentoIndiceBuscaService.AtualizarLoteAsync(context, alimentos.Values.Select(a => a.Alimento).Distinct().ToArray(), token);
             await context.SaveChangesAsync(token); await transacao.CommitAsync(token);
             logger.LogInformation("Seed nutricional lote {LoteId}: checkpoint {Checkpoint}", loteId, checkpoint);
         }

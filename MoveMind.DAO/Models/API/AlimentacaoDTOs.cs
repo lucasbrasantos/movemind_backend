@@ -39,9 +39,19 @@ namespace MoveMind.DAO.Models.API
         public AlimentoSugestaoDTO? AlimentoPrincipal { get; set; }
         public decimal? ConfiancaCorrelacao { get; set; }
         public string? DescricaoVisual { get; set; }
+        public string? AlimentoBase { get; set; }
+        public string? Forma { get; set; }
+        public string[] IngredientesVisiveis { get; set; } = [];
         public string[] Incertezas { get; set; } = [];
         public string? Decisao { get; set; }
         public string? Motivo { get; set; }
+        public string? CodigoMotivo { get; set; }
+        public bool? CandidatoAdequado { get; set; }
+        public bool? IdentidadeSuficiente { get; set; }
+        public bool? ComposicaoSuficienteParaEstimar { get; set; }
+        public bool EstimativaSolicitada { get; set; }
+        public bool EstimativaConcluida { get; set; }
+        public string? MotivoEstimativa { get; set; }
         public bool RequerRevisao { get; set; }
         public bool TemAlternativas { get; set; }
         public string? FonteDados { get; set; }
@@ -66,6 +76,8 @@ namespace MoveMind.DAO.Models.API
         public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
         public string[] Avisos { get; set; } = [];
         public int VersaoFluxo { get; set; } = 1;
+        public string VersaoImplementacao { get; set; } = "1.0";
+        public string[] EtapasExecutadas { get; set; } = [];
         public string? EtapaProcessamento { get; set; }
         public bool ResultadoParcial { get; set; }
         public FalhaAnaliseRefeicaoDTO[] FalhasEtapas { get; set; } = [];

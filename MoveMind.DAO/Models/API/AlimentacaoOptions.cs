@@ -36,6 +36,7 @@ namespace MoveMind.DAO.Models.API
     {
         public bool EstimativaIAHabilitada { get; set; } = true;
         public int MaxCandidatosInternos { get; set; } = 15;
+        public int MaxPreCandidatosPorItem { get; set; } = 50;
         public int ProcessamentoLimiteSegundos { get; set; } = 240;
     }
 

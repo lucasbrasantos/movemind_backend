@@ -1,7 +1,7 @@
 import { el, button, field, badge, empty, panel } from "../../core/dom.js";
 import { number, percent, civilDate } from "../../core/format.js";
 import { icon } from "../../shared/icons.js";
-import { createDraft, createItem, includedItems, foodDescription, validateReview, previewIsCurrent } from "../model.js";
+import { createDraft, createItem, includedItems, foodDescription, foodResolution, validateReview, previewIsCurrent } from "../model.js";
 import { totals, nutrientTable, pagination } from "./common.js";
 import { renderManualNutrients } from "./editor.js";
 
@@ -121,6 +121,8 @@ function renderReviewItem(m, draft, item, index, locked) {
       field("Porção consumida (g)", el("input", { name: prefix + "-grams", type: "number", min: .001, max: 100000, step: .001,
         value: item.gramas, disabled: locked, onInput: (event) => { item.gramas = event.target.value; m.changed(); } }),
         item.detectado ? "Estimativa da foto; ajuste se necessário." : "Informe a quantidade consumida.")),
+    item.detectado ? el("p", { class: item.revisado ? "muted" : "notice warning" }, foodResolution(item.detectado,
+      item.revisado ? item.kind === "catalogo" ? "TBCA" : item.kind === "manual" ? "Manual" : "IAEstimada" : undefined)) : null,
     item.detectado?.motivo ? el("p", { class: "muted" }, item.detectado.motivo) : null,
     item.detectado?.confiancaCorrelacao != null ? el("p", { class: "muted" }, "Confiança da correspondência: " + percent(item.detectado.confiancaCorrelacao)) : null,
     item.detectado?.incertezas?.length ? el("p", { class: "muted" }, "Incertezas: " + item.detectado.incertezas.join("; ")) : null,

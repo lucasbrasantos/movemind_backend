@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDraft, createItem, draftPayload, previewIsCurrent, validateDraft, validateReview, foodDescription, ESTADOS } from "../../MoveMind.API/wwwroot/dev/nutricao/model.js";
+import { createDraft, createItem, draftPayload, previewIsCurrent, validateDraft, validateReview, foodDescription, foodResolution, ESTADOS } from "../../MoveMind.API/wwwroot/dev/nutricao/model.js";
 import { civilNow, civilDate } from "../../MoveMind.API/wwwroot/dev/core/format.js";
 import { OperationReceipts } from "../../MoveMind.API/wwwroot/dev/core/receipts.js";
 import { ApiClient, ApiError, StaleSessionError } from "../../MoveMind.API/wwwroot/dev/core/api-client.js";
@@ -354,4 +354,23 @@ test("V2 busca alternativas somente ao trocar e nao apaga o rascunho durante pol
   module.api.alternativas = async () => { calls++; return [{ id: 25, nome: "Arroz", descricao: "Cozido" }]; };
   await module.openAlternatives(item); await module.openAlternatives(item);
   assert.equal(calls, 1); assert.equal(item.sugestoes[0].id, 25);
+});
+
+
+test("V2.1 distingue ausencia de equivalente, estimativa concluida e falha tecnica", () => {
+  assert.match(foodResolution({ fonteDados: "IAEstimada", estimativaConcluida: true }), /composição estimada/);
+  assert.match(foodResolution({ codigoMotivo: "FALHA_TECNICA" }), /consulta não foi concluída/);
+  assert.match(foodResolution({ motivoEstimativa: "DESABILITADA" }), /desativada/);
+  assert.match(foodResolution({ codigoMotivo: "IDENTIDADE_INSUFICIENTE" }), /Informe qual/);
+  assert.match(foodResolution({ codigoMotivo: "COMPOSICAO_INSUFICIENTE" }), /mais informações/);
+  assert.match(foodResolution({ fonteDados: "IAEstimada", estimativaConcluida: true }, "TBCA"), /catálogo selecionada/);
+  assert.match(foodResolution({ fonteDados: "IAEstimada", estimativaConcluida: true }, "Manual"), /manualmente/);
+  const analysis = { versaoFluxo: 2, versaoImplementacao: "2.1", alimentos: [
+    { nome: "Torrada", itemId: "item-torrada", fonteDados: "IAEstimada", estimativaConcluida: true, gramasEstimados: 60 },
+    { nome: "Mistura", decisao: "RevisaoNecessaria", requerRevisao: true }
+  ] };
+  const draft = createDraft({ analysis });
+  assert.equal(draft.itens[0].revisado, true);
+  assert.equal(draft.itens[1].revisado, false);
+  assert.match(validateReview(draft), /1 item/);
 });

@@ -9,6 +9,9 @@ namespace MoveMind.DAO.Service
         {
             var (mensagem, acao) = codigo switch
             {
+                "INDICE_CATALOGO_INDISPONIVEL" => ("O índice de busca nutricional ainda não está disponível.", "Aguarde a inicialização do índice no servidor e solicite reprocessamento. Isso não significa que o alimento não existe na TBCA."),
+                "CATALOGO_INDISPONIVEL" => ("O catálogo TBCA não está disponível.", "Confira a importação e as fontes ativas no servidor antes de reprocessar. O registro manual permanece disponível."),
+                "CATALOGO_CONSULTA_FALHOU" => ("Não foi possível concluir a consulta ao catálogo nutricional.", "Confira a disponibilidade e o desempenho do banco antes de reprocessar. Os alimentos identificados foram preservados; esta falha não significa ausência na TBCA."),
                 "GEMINI_LIMITE" => ("O Gemini limitou temporariamente as requisições deste projeto/modelo.", "Aguarde o prazo indicado e solicite uma nova tentativa. Confira RPM e TPM no Google AI Studio."),
                 "GEMINI_COTA_DIARIA" => ("A cota diária do Gemini foi atingida.", "Confira a cota do projeto no Google AI Studio. Aguarde sua renovação ou ajuste o plano; reenviar imediatamente não resolve."),
                 "GEMINI_COTA_INDISPONIVEL" => ("O projeto não possui cota disponível para este modelo.", "Confira o modelo, plano e faturamento no Google AI Studio antes de enviar uma nova análise."),

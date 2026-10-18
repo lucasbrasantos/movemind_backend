@@ -8,6 +8,9 @@ namespace MoveMind.DAO.Models.Others
     {
         public Guid ItemId { get; set; } = Guid.NewGuid();
         public string? DescricaoVisual { get; set; }
+        public string? AlimentoBase { get; set; }
+        public string? Forma { get; set; }
+        public string[] IngredientesVisiveis { get; set; } = [];
         public string[] Incertezas { get; set; } = [];
     }
 
@@ -28,6 +31,10 @@ namespace MoveMind.DAO.Models.Others
         public int? AlimentoId { get; set; }
         public decimal? Confianca { get; set; }
         public string? Motivo { get; set; }
+        public string? CodigoMotivo { get; set; }
+        public bool? CandidatoAdequado { get; set; }
+        public bool? IdentidadeSuficiente { get; set; }
+        public bool? ComposicaoSuficienteParaEstimar { get; set; }
     }
 
     public class ResultadoCorrelacaoImagem2
@@ -56,6 +63,9 @@ namespace MoveMind.DAO.Models.Others
 
     public class ResultadoAnaliseRefeicao2
     {
+        // Null ao desserializar registros V2 antigos; o contrato infere 2.0.
+        public string? VersaoImplementacao { get; set; }
+        public string[] EtapasExecutadas { get; set; } = [];
         public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
         public string[] Avisos { get; set; } = [];
         public string? ObservacoesSugeridas { get; set; }

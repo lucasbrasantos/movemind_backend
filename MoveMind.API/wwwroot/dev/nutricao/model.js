@@ -15,6 +15,18 @@ export const NUTRIENTES = Object.freeze([
 ]);
 export const isWorking = (analysis) => analysis && [1, 2, 3, 4].includes(analysis.estado);
 export const stateTone = (state) => state === 5 ? "success" : state === 6 ? "danger" : [7, 8].includes(state) ? "warning" : "info";
+export function foodResolution(food, fonteAtual = food.fonteDados) {
+  if (fonteAtual === "TBCA") return "Correspondência do catálogo selecionada";
+  if (fonteAtual === "Manual") return "Alimento informado manualmente";
+  if (food.estimativaConcluida || fonteAtual === "IAEstimada") return "Sem equivalente adequado: composição estimada pela IA";
+  if (food.codigoMotivo === "FALHA_TECNICA") return "A consulta não foi concluída. Tente analisar novamente ou escolha um alimento.";
+  if (food.motivoEstimativa === "DESABILITADA") return "Alimento identificado, mas a estimativa está desativada no servidor.";
+  if (food.motivoEstimativa === "FALHA_PROVEDOR") return "O alimento foi identificado, mas a estimativa falhou. Escolha um alimento ou registre manualmente.";
+  if (food.motivoEstimativa === "NUTRIENTES_INSUFICIENTES") return "A estimativa não trouxe composição válida. Escolha um alimento ou registre manualmente.";
+  if (food.codigoMotivo === "IDENTIDADE_INSUFICIENTE") return "Não foi possível identificar este alimento com segurança. Informe qual é.";
+  if (food.codigoMotivo === "COMPOSICAO_INSUFICIENTE") return "A composição deste prato precisa de mais informações. Escolha um alimento ou descreva-o.";
+  return "Escolha um alimento do catálogo ou registre manualmente.";
+}
 export function createItem(source = {}) {
   const nutrientes = source.nutrientes || [];
   return {

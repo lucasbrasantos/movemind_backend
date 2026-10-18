@@ -38,6 +38,7 @@ namespace MoveMind.DAO.Data
         public DbSet<ImportacaoLote> ImportacoesLote => Set<ImportacaoLote>();
         public DbSet<Nutriente> Nutrientes => Set<Nutriente>();
         public DbSet<Alimento> Alimentos => Set<Alimento>();
+        public DbSet<AlimentoTermoBusca> AlimentosTermosBusca => Set<AlimentoTermoBusca>();
         public DbSet<AlimentoFonte> AlimentosFonte => Set<AlimentoFonte>();
         public DbSet<NutrienteFonte> NutrientesFonte => Set<NutrienteFonte>();
         public DbSet<AlimentoNutrienteFonte> AlimentosNutrientesFonte => Set<AlimentoNutrienteFonte>();
@@ -375,6 +376,15 @@ namespace MoveMind.DAO.Data
 
         private static void ConfigureNutricao(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<AlimentoTermoBusca>(entity =>
+            {
+                entity.ToTable("AlimentoTermoBusca");
+                entity.HasKey(e => new { e.AlimentoId, e.Tipo, e.Termo });
+                entity.Property(e => e.Termo).HasMaxLength(64).IsUnicode(false).IsRequired();
+                entity.HasIndex(e => new { e.Termo, e.Tipo, e.AlimentoId });
+                entity.HasCheckConstraint("CK_AlimentoTermoBusca_Tipo", "[Tipo] IN (1,2,3)");
+                entity.HasOne(e => e.Alimento).WithMany().HasForeignKey(e => e.AlimentoId).OnDelete(DeleteBehavior.Cascade);
+            });
             modelBuilder.Entity<Fonte>(entity =>
             {
                 entity.ToTable("Fonte");
@@ -426,6 +436,8 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.Categoria).HasMaxLength(255);
                 entity.Property(e => e.Marca).HasMaxLength(255);
                 entity.Property(e => e.CodigoBarras).HasMaxLength(64);
+                entity.Property(e => e.VersaoIndiceBusca).HasDefaultValue(0);
+                entity.HasIndex(e => new { e.VersaoIndiceBusca, e.Id });
                 entity.Property(e => e.Ativo).HasDefaultValue(true);
                 entity.Property(e => e.CriadoEm).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.Property(e => e.AtualizadoEm).HasPrecision(0);
@@ -449,7 +461,7 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.ImportadoEm).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.HasIndex(e => new { e.FonteId, e.CodigoExterno }).IsUnique();
                 entity.HasIndex(e => new { e.FonteId, e.HashOrigem }).IsUnique();
-                entity.HasIndex(e => e.AlimentoId);
+                entity.HasIndex(e => e.AlimentoId).IncludeProperties(e => new { e.FonteId, e.Ativo, e.CodigoExterno });
                 entity.HasCheckConstraint("CK_AlimentoFonte_PayloadBruto", "ISJSON([PayloadBruto]) = 1");
                 entity.HasOne(e => e.Alimento).WithMany(e => e.AlimentosFonte).HasForeignKey(e => e.AlimentoId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(e => e.Fonte).WithMany(e => e.AlimentosFonte).HasForeignKey(e => e.FonteId).OnDelete(DeleteBehavior.NoAction);
@@ -508,7 +520,8 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.AtualizadoEm).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.Property(e => e.Ativo).HasDefaultValue(true);
                 entity.Property(e => e.Observacoes).HasMaxLength(512);
-                entity.HasIndex(e => new { e.AlimentoId, e.NutrienteId }).IsUnique();
+                entity.HasIndex(e => new { e.AlimentoId, e.NutrienteId }).IsUnique()
+                    .IncludeProperties(e => new { e.Ativo, e.FontePrincipalId, e.AlimentoFonteId, e.NutrienteFonteId, e.QuantidadePor100g, e.PossuiTrace });
                 entity.HasIndex(e => e.FontePrincipalId);
                 entity.HasCheckConstraint("CK_AlimentoNutriente_QuantidadePor100g", "[QuantidadePor100g] IS NULL OR [QuantidadePor100g] >= 0");
                 entity.HasCheckConstraint("CK_AlimentoNutriente_QuantidadePorPorcao", "[QuantidadePorPorcao] IS NULL OR [QuantidadePorPorcao] >= 0");

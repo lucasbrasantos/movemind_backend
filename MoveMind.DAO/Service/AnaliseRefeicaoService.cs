@@ -339,15 +339,17 @@ namespace MoveMind.DAO.Service
             analise.Estado = EstadoAnaliseRefeicao.Falhou; analise.CodigoFalha = codigo; analise.FalhaRecuperavel = recuperavel;
             analise.FinalizadaEmUtc = DateTime.UtcNow; analise.Versao = Guid.NewGuid();
             var falha = detalhes ?? FalhasAnaliseRefeicao.Criar(codigo, recuperavel);
-            analise.ResultadoJson = JsonSerializer.Serialize(new ResultadoAnalise { Falha = falha });
+            analise.ResultadoJson = JsonSerializer.Serialize(new ResultadoAnalise { Falha = falha,
+                VersaoImplementacao = analise.VersaoFluxo == 2 ? VersaoImplementacao(analise) : null });
             if (falha.Modelo is not null) analise.ModeloIA = falha.Modelo;
         }
 
-        private static bool PodeReprocessar(AnaliseImagemRefeicao analise) =>
+        private static bool PodeReprocessar(AnaliseImagemRefeicao analise) => PodeReprocessar(analise, ObterFalha(analise));
+        private static bool PodeReprocessar(AnaliseImagemRefeicao analise, FalhaAnaliseRefeicaoDTO? falha) =>
             (analise.Estado == EstadoAnaliseRefeicao.Falhou && analise.FalhaRecuperavel
-                || analise.Estado == EstadoAnaliseRefeicao.AguardandoConfirmacao && analise.VersaoFluxo == 2 && ObterFalha(analise)?.Recuperavel == true)
+                || analise.Estado == EstadoAnaliseRefeicao.AguardandoConfirmacao && analise.VersaoFluxo == 2 && falha?.Recuperavel == true)
             && analise.ImagemDisponivel && analise.ImagemObjeto is not null && !analise.ExclusaoFotoPendente && analise.ExpiraEmUtc > DateTime.UtcNow
-            && !(ObterFalha(analise)?.TentarNovamenteEmUtc > DateTime.UtcNow);
+            && !(falha?.TentarNovamenteEmUtc > DateTime.UtcNow);
 
         private static FalhaAnaliseRefeicaoDTO? ObterFalha(AnaliseImagemRefeicao analise)
         {
@@ -371,22 +373,41 @@ namespace MoveMind.DAO.Service
             ResultadoAnaliseRefeicao2? novo = null;
             if (analise.Estado is EstadoAnaliseRefeicao.AguardandoConfirmacao or EstadoAnaliseRefeicao.Confirmada && !string.IsNullOrEmpty(analise.ResultadoJson))
             {
-                try { resultado = JsonSerializer.Deserialize<ResultadoAnalise>(analise.ResultadoJson);
-                    if (analise.VersaoFluxo == 2) novo = JsonSerializer.Deserialize<ResultadoAnaliseRefeicao2>(analise.ResultadoJson); } catch (JsonException) { /* Formato legado preservado. */ }
+                try {
+                    if (analise.VersaoFluxo == 2) novo = JsonSerializer.Deserialize<ResultadoAnaliseRefeicao2>(analise.ResultadoJson);
+                    else resultado = JsonSerializer.Deserialize<ResultadoAnalise>(analise.ResultadoJson);
+                } catch (JsonException) { /* Formato legado preservado. */ }
             }
+            var falha = novo is not null && analise.Estado == EstadoAnaliseRefeicao.AguardandoConfirmacao
+                ? novo.FalhasEtapas.FirstOrDefault() : ObterFalha(analise);
             return new AnaliseRefeicaoResponseDTO
             {
                 Id = analise.Id, IdRequisicao = analise.IdRequisicao, Estado = analise.Estado, EstadoNome = analise.Estado.ToString(),
                 CriadaEmUtc = Utc(analise.CriadaEmUtc), IniciadaEmUtc = Utc(analise.IniciadaEmUtc), FinalizadaEmUtc = Utc(analise.FinalizadaEmUtc), ExpiraEmUtc = Utc(analise.ExpiraEmUtc),
-                RegistroRefeicaoId = analise.RegistroRefeicaoId, CodigoFalha = analise.CodigoFalha, PodeReprocessar = PodeReprocessar(analise),
-                ModeloIA = analise.ModeloIA, Falha = ObterFalha(analise),
-                Alimentos = resultado?.Alimentos ?? [], Avisos = resultado?.Avisos ?? [],
+                RegistroRefeicaoId = analise.RegistroRefeicaoId, CodigoFalha = analise.CodigoFalha, PodeReprocessar = PodeReprocessar(analise, falha),
+                ModeloIA = analise.ModeloIA, Falha = falha,
+                Alimentos = novo?.Alimentos ?? resultado?.Alimentos ?? [], Avisos = novo?.Avisos ?? resultado?.Avisos ?? [],
                 VersaoFluxo = analise.VersaoFluxo, EtapaProcessamento = analise.EtapaProcessamento,
+                VersaoImplementacao = novo?.VersaoImplementacao ?? VersaoImplementacao(analise),
+                EtapasExecutadas = novo?.EtapasExecutadas ?? [],
                 ResultadoParcial = novo?.ResultadoParcial ?? false, FalhasEtapas = novo?.FalhasEtapas ?? [],
                 DataHoraSugerida = analise.VersaoFluxo == 2 ? HorarioBrasilia.Normalizar(Utc(analise.CriadaEmUtc)) : null,
                 CategoriaSugerida = analise.VersaoFluxo == 2 ? RefeicaoSugestoes.Categoria(HorarioBrasilia.Normalizar(Utc(analise.CriadaEmUtc))) : null,
                 ObservacoesSugeridas = novo?.ObservacoesSugeridas
             };
+        }
+
+        private static string VersaoImplementacao(AnaliseImagemRefeicao analise)
+        {
+            if (!string.IsNullOrEmpty(analise.ResultadoJson))
+                try
+                {
+                    using var doc = JsonDocument.Parse(analise.ResultadoJson);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("VersaoImplementacao", out var v) && v.ValueKind == JsonValueKind.String
+                        && v.GetString() is "2.1" or "2.0" or "1.0") return v.GetString()!;
+                }
+                catch (JsonException) { /* Registros historicos sem marcador. */ }
+            return analise.VersaoFluxo == 2 ? "2.0" : "1.0";
         }
 
         private static DateTime Utc(DateTime date) => DateTime.SpecifyKind(date, DateTimeKind.Utc);
@@ -404,6 +425,8 @@ namespace MoveMind.DAO.Service
 
         private class ResultadoAnalise
         {
+            [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+            public string? VersaoImplementacao { get; set; }
             public AlimentoDetectadoDTO[] Alimentos { get; set; } = [];
             public string[] Avisos { get; set; } = [];
             public FalhaAnaliseRefeicaoDTO? Falha { get; set; }

@@ -150,6 +150,7 @@ namespace MoveMind.API
             builder.Services.AddScoped<IRegistroSonoService, RegistroSonoService>();
             builder.Services.AddScoped<IAlimentoService, AlimentoService>();
             builder.Services.AddScoped<NutricaoImportacaoService>();
+            builder.Services.AddScoped<AlimentoIndiceBuscaService>();
             builder.Services.AddScoped<IRegistroRefeicaoService, RegistroRefeicaoService>();
             builder.Services.AddScoped<IAnaliseRefeicaoService, AnaliseRefeicaoService>();
             builder.Services.AddHttpClient<IImagemRefeicaoStorage, SupabaseImagemRefeicaoStorage>(client => client.Timeout = Timeout.InfiniteTimeSpan);
@@ -161,6 +162,16 @@ namespace MoveMind.API
             await ApplyMigrationsAsync(app.Services);
             await IdentitySeeder.SeedAsync(app.Services);
             await NutricaoSeeder.SeedAsync(app.Services);
+            try
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<AlimentoIndiceBuscaService>().InicializarAsync();
+            }
+            catch (Exception ex)
+            {
+                // Busca devolve indisponibilidade ate retomar o indice; registro manual continua acessivel.
+                Log.Error("Indice nutricional nao concluido. Proximo startup retoma os lotes. Tipo {TipoFalha}", ex.GetType().Name);
+            }
 
             if (app.Environment.IsDevelopment())
             {

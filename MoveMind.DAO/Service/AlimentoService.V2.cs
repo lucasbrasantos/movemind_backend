@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Models.Others;
@@ -16,36 +17,40 @@ namespace MoveMind.DAO.Service
         public async Task<Dictionary<Guid, AlimentoSugestaoDTO[]>> SugerirEmLoteAsync2(AlimentoImagem2[] alimentos, int limite, CancellationToken cancellationToken = default)
         {
             if (alimentos.Length > 30 || alimentos.Select(a => a.ItemId).Distinct().Count() != alimentos.Length) throw new ArgumentException("Lote invalido.");
-            var catalogo = await Catalogo().Select(a => new AlimentoSugestaoDTO
+            try { return await SugerirEmLote21Async(alimentos, limite, cancellationToken); }
+            catch (SqlException) when (!cancellationToken.IsCancellationRequested)
             {
-                Id = a.Id, Nome = a.Nome, Descricao = a.Descricao, Categoria = a.Categoria,
-                CodigoTBCA = a.AlimentosFonte.Where(f => f.Ativo && f.Fonte.Ativo && f.Fonte.Codigo == "TBCA")
-                    .OrderBy(f => f.Id).Select(f => f.CodigoExterno).FirstOrDefault()
-            }).ToArrayAsync(cancellationToken);
+                // Timeout/falha SQL nao equivale a alimento ausente; o worker preserva a identificacao.
+                throw new IntegracaoAlimentacaoException("CATALOGO_CONSULTA_FALHOU", true);
+            }
+        }
 
-            if (catalogo.Length == 0 && alimentos.Length > 0) throw new IntegracaoAlimentacaoException("CATALOGO_INDISPONIVEL", false);
+        private async Task<Dictionary<Guid, AlimentoSugestaoDTO[]>> SugerirEmLote21Async(AlimentoImagem2[] alimentos, int limite, CancellationToken cancellationToken)
+        {
+            var preCandidatos = await BuscarCandidatosIndexadosAsync(alimentos, cancellationToken);
 
             var resultado = new Dictionary<Guid, AlimentoSugestaoDTO[]>();
             foreach (var item in alimentos)
             {
+                var catalogo = preCandidatos.GetValueOrDefault(item.ItemId, []);
                 var nome = Normalizar2(item.Nome);
-                var termos = Termos2(nome);
-                var termosAlimento = termos.Except(Preparos2).Where(t => !t.StartsWith("com ") && !t.StartsWith("sem ")).ToHashSet();
+                var termos = Termos2($"{nome} {item.Forma}");
+                var termosAlimento = BuscaAlimento.Identidade(IdentidadeVisual21(item)).ToHashSet();
                 var preparo = Termos2(Normalizar2(item.Preparo ?? "")); preparo.UnionWith(termos.Intersect(Preparos2));
                 var visual = Termos2(Normalizar2(item.DescricaoVisual ?? ""));
                 var selecionados = catalogo.Select(a =>
                 {
                     var nomeCatalogo = Normalizar2(a.Nome); var nomeTermos = Termos2(nomeCatalogo);
                     var texto = Normalizar2($"{a.Nome} {a.Descricao}"); var ts = Termos2(texto);
-                    var comum = termosAlimento.Intersect(ts).Count();
+                    var comum = termosAlimento.Intersect(ts.Concat(BuscaAlimento.Identidade(a.Nome))).Count();
                     var incompativel = Incompativel2(preparo, ts) || PartesOvoIncompativeis2(termos, preparo, ts)
-                        || FormasEspecificas2.Any(f => nomeTermos.Contains(f) && !termos.Contains(f));
+                        || FormasEspecificas2.Any(f => nomeTermos.Contains(f) && !termos.Contains(f) && !termosAlimento.Contains(f));
                     var exato = nomeCatalogo == nome || Normalizar2(a.Descricao ?? "") == Normalizar2($"{item.Nome} {item.Preparo}");
                     var score = (exato ? 1000 : 0) + (termosAlimento.Count > 0 && comum == termosAlimento.Count ? 200 : 0)
                         + comum * 20 + termosAlimento.Intersect(nomeTermos).Count() * 250
                         + preparo.Intersect(ts).Count() * 30 + visual.Intersect(ts).Count() * 2;
                     return new { Alimento = a, Incompativel = incompativel, Score = score, Comum = comum, Exato = exato };
-                }).Where(a => !a.Incompativel && a.Comum > 0 && (a.Exato || a.Comum * 2 >= termosAlimento.Count))
+                }).Where(a => Compativel21(item, a.Alimento) && !a.Incompativel && a.Comum > 0 && (a.Exato || a.Comum * 2 >= termosAlimento.Count))
                     .OrderByDescending(a => a.Score).ThenBy(a => a.Alimento.Descricao, StringComparer.Ordinal)
                     .ThenBy(a => a.Alimento.Nome, StringComparer.Ordinal).ThenBy(a => a.Alimento.Id).Take(Math.Clamp(limite, 1, 30))
                     .Select(a => new AlimentoSugestaoDTO
@@ -58,7 +63,7 @@ namespace MoveMind.DAO.Service
             var ids = resultado.Values.SelectMany(v => v).Select(v => v.Id).Distinct().ToArray();
             var codigos = CalculoNutricional.Resumo.Select(n => "TBCA_" + n.Codigo).ToArray();
             var nutrientes = await _context.AlimentosNutrientes.AsNoTracking()
-                .Where(n => ids.Contains(n.AlimentoId) && n.Ativo && n.Nutriente.Ativo && codigos.Contains(n.Nutriente.Codigo)
+                .Where(n => ids.Contains(n.AlimentoId) && n.Ativo && n.Nutriente.Ativo && EF.Constant(codigos).Contains(n.Nutriente.Codigo)
                     && n.FontePrincipal.Ativo && n.FontePrincipal.Codigo == "TBCA" && n.AlimentoFonte != null && n.AlimentoFonte.Ativo
                     && n.NutrienteFonte != null && n.NutrienteFonte.Ativo && n.NutrienteFonte.NutrienteId == n.NutrienteId)
                 .Select(n => new { n.AlimentoId, Base = new NutrienteBase
@@ -72,19 +77,10 @@ namespace MoveMind.DAO.Service
         }
 
         private static readonly HashSet<string> FormasEspecificas2 = ["farinha", "papa", "mingau", "mistura", "bolo", "biscoito", "pao", "sopa",
-            "salada", "molho", "suco", "pure", "farofa", "omelete", "tortilha", "sanduiche", "pizza"];
-        private static readonly HashSet<string> Preparos2 = ["cru", "cozido", "grelhado", "assado", "frito"];
-        private static readonly Dictionary<string, string> Sinonimos2 = new(StringComparer.Ordinal)
-        {
-            ["aipim"] = "mandioca", ["macaxeira"] = "mandioca", ["feijoes"] = "feijao", ["ovos"] = "ovo", ["salsinha"] = "salsa",
-            ["cozida"] = "cozido", ["cozidos"] = "cozido", ["cozidas"] = "cozido", ["crua"] = "cru", ["crus"] = "cru", ["cruas"] = "cru",
-            ["grelhada"] = "grelhado", ["grelhados"] = "grelhado", ["grelhadas"] = "grelhado",
-            ["assada"] = "assado", ["assados"] = "assado", ["assadas"] = "assado", ["frita"] = "frito", ["fritos"] = "frito", ["fritas"] = "frito"
-        };
-        private static string Normalizar2(string texto) => string.Join(' ', TermosBuscaCatalogo.Matches(NormalizarBuscaCatalogo(texto))
-            .Select(m => Sinonimos2.GetValueOrDefault(m.Value, m.Value)));
-        private static HashSet<string> Termos2(string texto) => TermosBuscaCatalogo.Matches(texto).Select(m => m.Value)
-            .Where(t => t.Length > 1 && t is not ("de" or "do" or "da" or "dos" or "das" or "em" or "brasil")).ToHashSet(StringComparer.Ordinal);
+            "salada", "molho", "suco", "pure", "farofa", "omelete", "tortilha", "sanduiche", "pizza", "torta"];
+        private static readonly HashSet<string> Preparos2 = ["cru", "cozido", "grelhado", "assado", "frito", "tostado"];
+        private static string Normalizar2(string texto) => BuscaAlimento.Normalizar(texto);
+        private static HashSet<string> Termos2(string texto) => BuscaAlimento.Termos(texto).Concat(BuscaAlimento.Filtros(texto)).ToHashSet(StringComparer.Ordinal);
         private static bool Incompativel2(HashSet<string> preparo, HashSet<string> catalogo)
         {
             var p = preparo.Intersect(Preparos2).ToArray(); var c = catalogo.Intersect(Preparos2).ToArray();

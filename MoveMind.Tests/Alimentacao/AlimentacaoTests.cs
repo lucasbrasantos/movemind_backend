@@ -63,7 +63,7 @@ public class AlimentacaoTests
         }
         public Task<ResultadoCorrelacaoImagem2> CorrelacionarAsync2(SessaoIdentificacaoImagem2 sessao, Dictionary<Guid, AlimentoSugestaoDTO[]> candidatos, CancellationToken cancellationToken = default)
             => Task.FromResult(new ResultadoCorrelacaoImagem2 { Itens = sessao.Alimentos.Select(a => new DecisaoCorrelacaoImagem2
-                { ItemId = a.ItemId, Decisao = candidatos[a.ItemId].Length > 0 ? "TBCA" : "RevisaoNecessaria", AlimentoId = candidatos[a.ItemId].FirstOrDefault()?.Id }).ToArray() });
+                { ItemId = a.ItemId, CandidatoAdequado = candidatos[a.ItemId].Length > 0, IdentidadeSuficiente = true, ComposicaoSuficienteParaEstimar = false, CodigoMotivo = candidatos[a.ItemId].Length > 0 ? "CANDIDATO_ADEQUADO" : "COMPOSICAO_INSUFICIENTE", AlimentoId = candidatos[a.ItemId].FirstOrDefault()?.Id }).ToArray() });
         public Task<EstimativaNutrientesImagem2[]> EstimarNutrientesAsync2(SessaoIdentificacaoImagem2 sessao, Guid[] itens, CancellationToken cancellationToken = default)
             => Task.FromResult(Array.Empty<EstimativaNutrientesImagem2>());
 
@@ -101,8 +101,9 @@ public class AlimentacaoTests
                 Context.AlimentosNutrientes.Add(new AlimentoNutriente { Alimento = alimento, AlimentoFonte = af, Nutriente = nutriente, NutrienteFonte = nf,
                     FontePrincipal = fonte, QuantidadePor100g = valores[i], PossuiTrace = i == 5, Ativo = true });
             }
-            await Context.SaveChangesAsync(); Context.ChangeTracker.Clear();
+            await Context.SaveChangesAsync(); await Indexar(); Context.ChangeTracker.Clear();
         }
+        public async Task Indexar() => await AlimentoIndiceBuscaService.AtualizarLoteAsync(Context, await Context.Alimentos.ToArrayAsync());
         public ValueTask DisposeAsync() => Context.DisposeAsync();
     }
 
@@ -381,6 +382,7 @@ public class AlimentacaoTests
         var sugestoes = await f.Catalogo.SugerirAsync("arroz", "cozido");
         Assert.Equal(3, sugestoes.Length); Assert.Equal(3, sugestoes.Select(s => s.Descricao).Distinct().Count());
         Assert.All(sugestoes, s => Assert.NotEmpty(s.CodigoTBCA!));
+        await f.Indexar();
         var busca = await f.Catalogo.ListarAsync(new() { Busca = "arroz integral cozido sem sal", Pagina = 1, TamanhoPagina = 5 });
         var item = Assert.Single(busca.Data!.Itens); Assert.Equal("INTEGRAL", item.CodigoTBCA);
         Assert.Equal("Arroz, integral, cozido, c/óleo, s/ sal", item.Descricao);

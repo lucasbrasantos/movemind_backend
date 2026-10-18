@@ -22,6 +22,7 @@ namespace MoveMind.DAO.Service
 
             analise.Estado = EstadoAnaliseRefeicao.Processando; analise.IniciadaEmUtc = agora;
             analise.VersaoFluxo = 2; analise.EtapaProcessamento = "Identificacao";
+            analise.ResultadoJson = JsonSerializer.Serialize(new ResultadoAnaliseRefeicao2 { VersaoImplementacao = "2.1" });
             analise.ProcessamentoExpiraEmUtc = agora.AddSeconds(_processamentoNovoLimiteSegundos);
             analise.Tentativas++; analise.Versao = Guid.NewGuid();
             try {
@@ -44,25 +45,40 @@ namespace MoveMind.DAO.Service
                 if (!await Etapa2Async(analise.Id, reserva, "Identificacao", token)) return true;
 
                 var sessao = await _identificacao.IdentificarAsync2(imagem, analise.ImagemContentType!, token);
-                var resultado = new ResultadoAnaliseRefeicao2 { Avisos = sessao.Avisos };
+                var resultado = new ResultadoAnaliseRefeicao2 { Avisos = sessao.Avisos,
+                    VersaoImplementacao = "2.1", EtapasExecutadas = ["Identificacao"] };
 
                 if (sessao.Alimentos.Length > 0)
                 {
                     if (!await Etapa2Async(analise.Id, reserva, "Catalogo", token)) return true;
 
-                    resultado.Candidatos = await _alimentos.SugerirEmLoteAsync2(sessao.Alimentos,
-                        _options.NovoFluxo.MaxCandidatosInternos, token);
-
+                    resultado.EtapasExecutadas = [.. resultado.EtapasExecutadas, "Catalogo"];
+                    var catalogoDisponivel = true;
+                    try
+                    {
+                        resultado.Candidatos = await _alimentos.SugerirEmLoteAsync2(sessao.Alimentos,
+                            _options.NovoFluxo.MaxCandidatosInternos, token);
+                    }
+                    catch (IntegracaoAlimentacaoException ex)
+                    {
+                        catalogoDisponivel = false;
+                        resultado.Candidatos = sessao.Alimentos.ToDictionary(a => a.ItemId, _ => Array.Empty<AlimentoSugestaoDTO>());
+                        resultado.FalhasEtapas = [ex.Detalhes ?? FalhasAnaliseRefeicao.Criar(ex.Codigo, ex.Recuperavel)];
+                        resultado.ResultadoParcial = true;
+                    }
                     ResultadoCorrelacaoImagem2 correlacao;
                     if (!await Etapa2Async(analise.Id, reserva, "Correlacao", token)) return true;
 
                     try {
+                        if (!catalogoDisponivel) throw new IntegracaoAlimentacaoException("INDICE_CATALOGO_INDISPONIVEL", true);
+                        resultado.EtapasExecutadas = [.. resultado.EtapasExecutadas, "Correlacao"];
                         correlacao = await _identificacao.CorrelacionarAsync2(sessao, resultado.Candidatos, token);
                     }
                     catch (IntegracaoAlimentacaoException ex)
                     {
                         // Falha do provedor nao significa ausencia no catalogo e nao dispara estimativa.
-                        resultado.FalhasEtapas = [ex.Detalhes ?? FalhasAnaliseRefeicao.Criar(ex.Codigo, ex.Recuperavel)];
+                        if (resultado.FalhasEtapas.Length == 0)
+                            resultado.FalhasEtapas = [ex.Detalhes ?? FalhasAnaliseRefeicao.Criar(ex.Codigo, ex.Recuperavel)];
                         resultado.ResultadoParcial = true;
                         correlacao = new ResultadoCorrelacaoImagem2 { Itens = sessao.Alimentos.Select(a =>
                         {
@@ -70,6 +86,8 @@ namespace MoveMind.DAO.Service
                             return new DecisaoCorrelacaoImagem2 { ItemId = a.ItemId,
                                 Decisao = exatas.Length == 1 ? "TBCA" : "RevisaoNecessaria",
                                 AlimentoId = exatas.Length == 1 ? exatas[0].Id : null,
+                                CandidatoAdequado = exatas.Length == 1, IdentidadeSuficiente = exatas.Length == 1,
+                                ComposicaoSuficienteParaEstimar = false, CodigoMotivo = "FALHA_TECNICA",
                                 Motivo = "Correlacao indisponivel. Correspondencia local sujeita a revisao." };
                         }).ToArray() };
                     }
@@ -79,13 +97,25 @@ namespace MoveMind.DAO.Service
                     resultado.Alimentos = sessao.Alimentos.Select(a =>
                     {
                         var decisao = correlacao.Itens.Single(i => i.ItemId == a.ItemId);
-                        var principal = decisao.AlimentoId.HasValue
-                            ? resultado.Candidatos[a.ItemId].Single(c => c.Id == decisao.AlimentoId) : null;
+                        var principal = resultado.Candidatos[a.ItemId].SingleOrDefault(c => c.Id == decisao.AlimentoId);
+                        var decisaoFinal = Decidir21(a, decisao, principal);
+                        if (decisao.CandidatoAdequado == true && decisaoFinal != "TBCA" && decisao.CodigoMotivo != "FALHA_TECNICA")
+                        {
+                            decisao.CodigoMotivo = decisaoFinal == "EstimarIA" ? "SEM_EQUIVALENTE_ADEQUADO" : "COMPOSICAO_INSUFICIENTE";
+                            var motivo = "Candidato descartado pela validacao de identidade, forma, preparo ou ingredientes visiveis. " + decisao.Motivo;
+                            decisao.Motivo = motivo[..Math.Min(512, motivo.Length)];
+                        }
+                        if (decisaoFinal != "TBCA") principal = null;
                         return new AlimentoDetectadoDTO { ItemId = a.ItemId, Nome = a.Nome, Preparo = a.Preparo,
                             GramasEstimados = a.GramasEstimados, Confianca = a.Confianca, DescricaoVisual = a.DescricaoVisual,
-                            Incertezas = a.Incertezas, Decisao = decisao.Decisao, Motivo = decisao.Motivo,
+                            AlimentoBase = a.AlimentoBase, Forma = a.Forma, IngredientesVisiveis = a.IngredientesVisiveis,
+                            Incertezas = a.Incertezas, Decisao = decisaoFinal, Motivo = decisao.Motivo, CodigoMotivo = decisao.CodigoMotivo,
+                            CandidatoAdequado = principal is not null, IdentidadeSuficiente = decisao.IdentidadeSuficiente,
+                            ComposicaoSuficienteParaEstimar = decisao.ComposicaoSuficienteParaEstimar,
+                            MotivoEstimativa = decisaoFinal == "TBCA" ? "NAO_NECESSARIA" : decisaoFinal == "EstimarIA"
+                                ? (_options.NovoFluxo.EstimativaIAHabilitada ? "ELEGIVEL" : "DESABILITADA") : decisao.CodigoMotivo,
                             ConfiancaCorrelacao = decisao.Confianca, AlimentoPrincipal = principal, AlimentoSugeridoId = principal?.Id,
-                            FonteDados = principal is null ? null : "TBCA", RequerRevisao = principal is null || a.GramasEstimados is null,
+                            FonteDados = principal is null ? null : "TBCA", RequerRevisao = principal is null || a.GramasEstimados is null || resultado.FalhasEtapas.Length > 0,
                             TemAlternativas = resultado.Candidatos[a.ItemId].Any(c => c.Id != principal?.Id) };
                     }).ToArray();
 
@@ -93,13 +123,19 @@ namespace MoveMind.DAO.Service
                     if (estimar.Length > 0 && _options.NovoFluxo.EstimativaIAHabilitada)
                     {
                         if (!await Etapa2Async(analise.Id, reserva, "Estimativa", token)) return true;
+                        resultado.EtapasExecutadas = [.. resultado.EtapasExecutadas, "Estimativa"];
+                        foreach (var item in resultado.Alimentos.Where(a => estimar.Contains(a.ItemId!.Value)))
+                        { item.EstimativaSolicitada = true; item.MotivoEstimativa = "SOLICITADA"; }
                         try
                         {
                             var estimativas = await _identificacao.EstimarNutrientesAsync2(sessao, estimar, token);
                             foreach (var estimativa in estimativas)
                             {
                                 var item = resultado.Alimentos.Single(a => a.ItemId == estimativa.ItemId);
-                                if (!EstimativaValida2(estimativa)) { item.Motivo = "Estimativa invalida. Escolha um alimento ou informe manualmente."; continue; }
+                                if (!EstimativaValida2(estimativa)) {
+                                    item.MotivoEstimativa = "NUTRIENTES_INSUFICIENTES";
+                                    item.Motivo = "Estimativa invalida. Escolha um alimento ou informe manualmente."; continue; }
+                                item.EstimativaConcluida = true; item.MotivoEstimativa = "CONCLUIDA";
                                 item.FonteDados = "IAEstimada";
                                 item.NutrientesEstimadosPor100g = estimativa.Nutrientes.Select(n =>
                                 {
@@ -109,13 +145,16 @@ namespace MoveMind.DAO.Service
                                 }).ToArray();
                                 item.RequerRevisao = item.GramasEstimados is null;
                                 resultado.Proveniencias[item.ItemId!.Value] = new ProvenienciaEstimativa { AnaliseId = analise.Id,
-                                    ItemId = item.ItemId.Value, Modelo = sessao.Modelo, GeradaEmUtc = DateTime.UtcNow, Hipoteses = estimativa.Hipoteses };
+                                    ItemId = item.ItemId.Value, Modelo = sessao.Modelo, VersaoPrompt = "nutricao21-estimativa-r1",
+                                    GeradaEmUtc = DateTime.UtcNow, Hipoteses = estimativa.Hipoteses };
                             }
                         }
                         catch (IntegracaoAlimentacaoException ex)
                         {
                             resultado.FalhasEtapas = [ex.Detalhes ?? FalhasAnaliseRefeicao.Criar(ex.Codigo, ex.Recuperavel)];
                             resultado.ResultadoParcial = true;
+                            foreach (var item in resultado.Alimentos.Where(a => a.EstimativaSolicitada && !a.EstimativaConcluida))
+                                item.MotivoEstimativa = "FALHA_PROVEDOR";
                         }
                     }
                     resultado.ResultadoParcial |= resultado.Alimentos.Any(a => a.RequerRevisao);
@@ -149,6 +188,15 @@ namespace MoveMind.DAO.Service
                 }
             }
             return true;
+        }
+
+        internal static string Decidir21(AlimentoImagem2 alimento, DecisaoCorrelacaoImagem2 evidencia, AlimentoSugestaoDTO? candidato)
+        {
+            if (evidencia.CandidatoAdequado == true && evidencia.IdentidadeSuficiente == true && candidato is not null
+                && AlimentoService.Compativel21(alimento, candidato)) return "TBCA";
+            if (evidencia.CodigoMotivo != "FALHA_TECNICA" && evidencia.IdentidadeSuficiente == true
+                && evidencia.ComposicaoSuficienteParaEstimar == true) return "EstimarIA";
+            return "RevisaoNecessaria";
         }
 
         private async Task<bool> Etapa2Async(int id, Guid reserva, string etapa, CancellationToken cancellationToken)

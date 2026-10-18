@@ -27,19 +27,43 @@ namespace MoveMind.DAO.Service
         }
 
         private IQueryable<RegistroRefeicao> Registros(int usuarioId) => _context.RegistrosRefeicao.AsNoTracking()
-            .Where(r => r.UsuarioId == usuarioId && r.ExcluidoEmUtc == null)
-            .Include(r => r.Itens).ThenInclude(i => i.Nutrientes).ThenInclude(n => n.Nutriente);
+            .Where(r => r.UsuarioId == usuarioId && r.ExcluidoEmUtc == null);
+
+        // Somente campos do contrato de leitura. JSON da base/proveniencia fica restrito a edicao.
+        private static IQueryable<RegistroRefeicao> Leitura(IQueryable<RegistroRefeicao> query) => query.Select(r => new RegistroRefeicao
+        {
+            Id = r.Id, IdRequisicao = r.IdRequisicao, Versao = r.Versao, DataHoraRegistro = r.DataHoraRegistro,
+            Descricao = r.Descricao, Categoria = r.Categoria, Observacoes = r.Observacoes,
+            OrigemRegistro = r.OrigemRegistro, Classificacao = r.Classificacao,
+            FotoObjeto = r.FotoObjeto != null ? "privada" : null, FotoUrl = r.FotoUrl != null ? "legado" : null,
+            Itens = r.Itens.Select(i => new RegistroRefeicaoItem
+            {
+                Id = i.Id, AlimentoId = i.AlimentoId, Descricao = i.Descricao, Quantidade = i.Quantidade,
+                Unidade = i.Unidade, FonteDados = i.FonteDados, Observacoes = i.Observacoes,
+                Calorias = i.Calorias, Carboidratos = i.Carboidratos, Proteinas = i.Proteinas, Gorduras = i.Gorduras,
+                Fibras = i.Fibras, Sodio = i.Sodio, Acucares = i.Acucares,
+                Nutrientes = i.Nutrientes.Select(n => new RegistroRefeicaoItemNutriente
+                {
+                    Id = n.Id, NutrienteId = n.NutrienteId,
+                    Codigo = n.Codigo == "" ? n.Nutriente!.Codigo : n.Codigo,
+                    Nome = n.Nome == "" ? n.Nutriente!.Nome : n.Nome,
+                    Unidade = n.Unidade, FonteDados = n.FonteDados, Quantidade = n.Quantidade,
+                    QuantidadePor100g = n.QuantidadePor100g, PossuiTrace = n.PossuiTrace,
+                    BaseQuantidade = n.BaseQuantidade, BaseUnidade = n.BaseUnidade
+                }).ToList()
+            }).ToList()
+        });
 
         public async Task<ServiceResult<RegistroRefeicaoResponseDTO>> ObterAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
         {
-            var registro = await Registros(usuarioId).FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+            var registro = await Leitura(Registros(usuarioId).Where(r => r.Id == id)).FirstOrDefaultAsync(cancellationToken);
             return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.")
                 : ServiceResult<RegistroRefeicaoResponseDTO>.Ok(Map(registro));
         }
 
         public async Task<ServiceResult<RegistroRefeicaoResponseDTO>> ObterPorRequisicaoAsync(int usuarioId, Guid idRequisicao, CancellationToken cancellationToken = default)
         {
-            var registro = await Registros(usuarioId).FirstOrDefaultAsync(r => r.IdRequisicao == idRequisicao, cancellationToken);
+            var registro = await Leitura(Registros(usuarioId).Where(r => r.IdRequisicao == idRequisicao)).FirstOrDefaultAsync(cancellationToken);
             return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Confirmacao nao encontrada.")
                 : ServiceResult<RegistroRefeicaoResponseDTO>.Ok(Map(registro));
         }
@@ -177,7 +201,7 @@ namespace MoveMind.DAO.Service
             query = request.Direcao.Equals("asc", StringComparison.OrdinalIgnoreCase)
                 ? query.OrderBy(r => r.DataHoraRegistro).ThenBy(r => r.Id) : query.OrderByDescending(r => r.DataHoraRegistro).ThenByDescending(r => r.Id);
             var pagina = await query.PaginarAsync(request, r => r.Id, cancellationToken);
-            var registros = await Registros(usuarioId).Where(r => pagina.Itens.Contains(r.Id)).ToArrayAsync(cancellationToken);
+            var registros = await Leitura(Registros(usuarioId).Where(r => pagina.Itens.Contains(r.Id))).ToArrayAsync(cancellationToken);
             var porId = registros.ToDictionary(r => r.Id);
             return ServiceResult<ResultadoPaginado<RegistroRefeicaoResponseDTO>>.Ok(new ResultadoPaginado<RegistroRefeicaoResponseDTO>
             {
@@ -190,7 +214,20 @@ namespace MoveMind.DAO.Service
         {
             var dia = data ?? DateOnly.FromDateTime(HorarioBrasilia.Agora());
             var inicio = dia.ToDateTime(TimeOnly.MinValue); var fim = FimDia(dia);
-            var registros = await Registros(usuarioId).Where(r => r.DataHoraRegistro >= inicio && r.DataHoraRegistro < fim).ToArrayAsync(cancellationToken);
+            var registros = await Registros(usuarioId).Where(r => r.DataHoraRegistro >= inicio && r.DataHoraRegistro < fim)
+                .Select(r => new RegistroRefeicao
+                {
+                    Id = r.Id, Itens = r.Itens.Select(i => new RegistroRefeicaoItem
+                    {
+                        Id = i.Id, FonteDados = i.FonteDados, Calorias = i.Calorias, Carboidratos = i.Carboidratos,
+                        Proteinas = i.Proteinas, Gorduras = i.Gorduras, Fibras = i.Fibras, Sodio = i.Sodio, Acucares = i.Acucares,
+                        Nutrientes = i.Nutrientes.Select(n => new RegistroRefeicaoItemNutriente
+                        {
+                            Id = n.Id, Codigo = n.Codigo == "" ? n.Nutriente!.Codigo : n.Codigo,
+                            Unidade = n.Unidade, FonteDados = n.FonteDados, Quantidade = n.Quantidade, PossuiTrace = n.PossuiTrace
+                        }).ToList()
+                    }).ToList()
+                }).ToArrayAsync(cancellationToken);
             var totais = CalculoNutricional.Totalizar(registros.SelectMany(r => r.Itens).Select(NutrientesConsumidos));
             return ServiceResult<RefeicaoResumoDiarioResponseDTO>.Ok(new RefeicaoResumoDiarioResponseDTO
             {
@@ -243,6 +280,12 @@ namespace MoveMind.DAO.Service
                     return (itens, "Item analisado duplicado.");
             }
             if (requests.Where(i => i.Id.HasValue).Select(i => i.Id).Distinct().Count() != requests.Count(i => i.Id.HasValue)) return (itens, "Ids de itens duplicados.");
+            var antigos = registro?.Itens.ToDictionary(i => i.Id) ?? [];
+            var idsCatalogo = requests.Where(r => r.AlimentoId.HasValue && !r.AnaliseItemId.HasValue
+                && !(r.Id.HasValue && antigos.TryGetValue(r.Id.Value, out var anterior)
+                    && anterior.AlimentoId == r.AlimentoId && r.NutrientesManuaisPor100g is null))
+                .Select(r => r.AlimentoId!.Value);
+            var catalogo = await _alimentos.ObterEmLoteAsync(idsCatalogo, cancellationToken);
             foreach (var request in requests)
             {
                 var antigo = registro?.Itens.FirstOrDefault(i => i.Id == request.Id);
@@ -271,9 +314,8 @@ namespace MoveMind.DAO.Service
                 }
                 else if (request.AlimentoId.HasValue)
                 {
-                    var resultado = await _alimentos.ObterAsync(request.AlimentoId.Value, cancellationToken);
-                    if (!resultado.Success || resultado.Data is null) return (itens, "Alimento nao encontrado no catalogo TBCA.");
-                    nutrientes = resultado.Data.Nutrientes; descricao = resultado.Data.Nome; fonte = "TBCA";
+                    if (!catalogo.TryGetValue(request.AlimentoId.Value, out var alimento)) return (itens, "Alimento nao encontrado no catalogo TBCA.");
+                    nutrientes = alimento.Nutrientes; descricao = alimento.Nome; fonte = "TBCA";
                 }
                 else
                 {
