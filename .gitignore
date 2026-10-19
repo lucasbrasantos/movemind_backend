@@ -58,6 +58,11 @@ dlldata.c
 # Benchmark Results
 BenchmarkDotNet.Artifacts/
 
+# Capturas integrais ficam em pacote de evidencias fora do repositorio.
+/docs/performance/*/results/
+docs/performance/**/*.zip
+docs/performance/**/.extracted/
+
 # .NET Core
 project.lock.json
 project.fragment.lock.json

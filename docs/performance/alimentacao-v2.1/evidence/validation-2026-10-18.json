@@ -1,0 +1,83 @@
+{
+  "status": "completed",
+  "date_local": "2026-10-18",
+  "baseline_commit": "6880026",
+  "branch": "lucas",
+  "commit_push_performed": false,
+  "build": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "xunit": {
+    "total": "178",
+    "executed": "177",
+    "passed": "177",
+    "failed": "0",
+    "error": "0",
+    "timeout": "0",
+    "aborted": "0",
+    "inconclusive": "0",
+    "passedButRunAborted": "0",
+    "notRunnable": "0",
+    "notExecuted": "0",
+    "disconnected": "0",
+    "warning": "0",
+    "completed": "0",
+    "inProgress": "0",
+    "pending": "0"
+  },
+  "javascript": {
+    "passed": 33,
+    "failed": 0
+  },
+  "pending_model_changes": false,
+  "functional_database": {
+    "name": "movemind_temp1",
+    "foods": 5869,
+    "indexed_foods": 5869,
+    "nutrient_relations_observed": 240583,
+    "qa_visible_meals": 0,
+    "qa_photo_references_or_pending": 0
+  },
+  "migrations": [
+    "20261018001158_BuscaNutricionalV21",
+    "20261018003426_CoberturaLeiturasNutricaoV21"
+  ],
+  "benchmark": {
+    "instance": "MoveMindBench21",
+    "databases": [
+      "movemind_bench_v2",
+      "movemind_bench_v21"
+    ],
+    "sizes": [
+      5869,
+      100000
+    ],
+    "large_fixture_content_difference_count": 0,
+    "note": "SQL/service instrumentados; nao sao latencia HTTP/Gemini. Ver metodologia e spills no README."
+  },
+  "providers": {
+    "successful_real_photos": 3,
+    "successful_v21_calls": 7,
+    "http_checks": 21,
+    "catalog_replay_retained_tbca": 14,
+    "catalog_replay_external_calls": 0,
+    "note": "Ensaio real anterior aos ultimos ajustes SQL; replay local posterior. Dois itens IA tinham equivalentes plausiveis. Nao e avaliacao de acuracia."
+  },
+  "legacy_methods_unchanged": [
+    "IdentificarAsync",
+    "ProcessarProximaAsync",
+    "SugerirAsync"
+  ],
+  "source_sha256": {
+    "MoveMind.DAO/Service/AlimentoService.BuscaIndexada.cs": "579e0a88ed3c39b2d225eb34bb57f30219ff6d62f1d10eb85ebdace7163e7c0f",
+    "MoveMind.DAO/Service/AlimentoService.V2.cs": "2c53f4908e17146cf185ce11ef1cec8562f1d4b136ed3c2484d87b0c9dc40428",
+    "MoveMind.DAO/Service/AlimentoService.cs": "7f96f82115b3a63b42b7555e3f1a48738e86c3e1345542b149e2a18fee9a98e2",
+    "MoveMind.DAO/Service/AlimentoIndiceBuscaService.cs": "5549e03d95894b4109edbb883a856630d821e568d2fe2bde926cfe6389499879",
+    "MoveMind.DAO/Service/AnaliseRefeicaoService.V2.cs": "a67a1dd7d66e487453846b56ce6285829f774a166b93577c88bd7491afd32ba7",
+    "MoveMind.DAO/Service/RegistroRefeicaoService.cs": "04256b2472b65471ff20be6814e1485b4ca43c724e0c0a6f597462e4952264c8",
+    "MoveMind.Util/Helpers/BuscaAlimento.cs": "48402bca30728083eb9ec7bf12c29e8100dab6beb7f17bae24bcd68e68eb672f"
+  },
+  "local_settings_preserved": true,
+  "secret_scan_findings": 0
+}

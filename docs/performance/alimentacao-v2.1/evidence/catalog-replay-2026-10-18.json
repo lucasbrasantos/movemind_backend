@@ -1,0 +1,279 @@
+{
+  "purpose": "Reexecucao do catalogo final sobre identificacoes reais anteriores; nao reexecuta a decisao Gemini nem mede acuracia.",
+  "losses": 0,
+  "results": [
+    {
+      "image": "healthy-food-2.jpg",
+      "Id": 1107,
+      "calls": 0,
+      "items": [
+        {
+          "Nome": "pao frances ou pao de forma tostado",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 5725,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            5725
+          ]
+        },
+        {
+          "Nome": "ovo cozido",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 3230,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            3216,
+            3217,
+            3229,
+            3230,
+            3249,
+            3248,
+            3251,
+            3250,
+            3253,
+            3252,
+            3255,
+            3254,
+            3228,
+            3234,
+            3235
+          ]
+        },
+        {
+          "Nome": "abacate fatiado",
+          "fonteAnterior": "IAEstimada",
+          "escolhidoAnterior": null,
+          "candidatoMantido": true,
+          "candidatosAtuais": []
+        },
+        {
+          "Nome": "amora preta",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 136,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            136
+          ]
+        },
+        {
+          "Nome": "tangerina",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 5683,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            5683
+          ]
+        },
+        {
+          "Nome": "tomate cereja",
+          "fonteAnterior": "IAEstimada",
+          "escolhidoAnterior": null,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            4581,
+            4582,
+            4660,
+            4661,
+            5705,
+            5706,
+            5707,
+            5708,
+            5709,
+            5710,
+            5711,
+            5712,
+            5713,
+            5714,
+            5715
+          ]
+        },
+        {
+          "Nome": "salsa fresca",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 5104,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            5103,
+            5104,
+            5105
+          ]
+        }
+      ]
+    },
+    {
+      "image": "Screenshot_20261008201750.png",
+      "Id": 1108,
+      "calls": 0,
+      "items": [
+        {
+          "Nome": "Arroz branco cozido",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 255,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            155,
+            162,
+            163,
+            165,
+            232,
+            233,
+            242,
+            243,
+            244,
+            245,
+            249,
+            250,
+            254,
+            255,
+            256
+          ]
+        },
+        {
+          "Nome": "Feijoada",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 2332,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            2332,
+            2333
+          ]
+        },
+        {
+          "Nome": "Couve refogada",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 2007,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            2007,
+            2008,
+            2009,
+            2016,
+            2017,
+            181,
+            182,
+            183,
+            184,
+            800,
+            1995,
+            1997,
+            1996,
+            1999,
+            1998
+          ]
+        },
+        {
+          "Nome": "Farinha de mandioca",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 2232,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            2232
+          ]
+        },
+        {
+          "Nome": "Dente de alho",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 99,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            99,
+            103,
+            168,
+            169,
+            170,
+            100,
+            101,
+            1792
+          ]
+        }
+      ]
+    },
+    {
+      "image": "prato-de-comida-com-legumes-e-arroz-prato-de-comida-com-legumes-e-arroz-262563078.webp",
+      "Id": 1109,
+      "calls": 0,
+      "items": [
+        {
+          "Nome": "feijao carioca cozido",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 2285,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            2285,
+            2286,
+            2287,
+            2294,
+            2295,
+            2296,
+            2299,
+            2300,
+            2303,
+            2311,
+            2312,
+            2313,
+            2314,
+            2315,
+            2316
+          ]
+        },
+        {
+          "Nome": "arroz branco cozido",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 255,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            155,
+            162,
+            163,
+            165,
+            232,
+            233,
+            242,
+            243,
+            244,
+            245,
+            249,
+            250,
+            254,
+            255,
+            256
+          ]
+        },
+        {
+          "Nome": "carne suina cozida",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 1670,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            1668,
+            1669,
+            1670,
+            1671,
+            1694,
+            1697,
+            1698,
+            1710,
+            1711,
+            1712,
+            942,
+            1056,
+            1057,
+            1087,
+            1088
+          ]
+        },
+        {
+          "Nome": "salada de alface, cenoura e tomate",
+          "fonteAnterior": "TBCA",
+          "escolhidoAnterior": 5079,
+          "candidatoMantido": true,
+          "candidatosAtuais": [
+            5063,
+            5074,
+            5079
+          ]
+        }
+      ]
+    }
+  ]
+}
