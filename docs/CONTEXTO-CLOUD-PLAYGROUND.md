@@ -30,6 +30,7 @@ Confira a infraestrutura existente antes de criar contêineres/serviços novos:
 - A ausência dos provedores permite prévia/registro manual, mas upload/IA
   dependem das credenciais e conectividade reais.
 - Selecione AnaliseRefeicao__Fluxo=Novo e Gemini__Model=gemini-3.5-flash-lite.
+  O fluxo Novo executa a V2.1 (versaoFluxo=2, versaoImplementacao=2.1).
   A análise usa duas chamadas em lote e uma terceira opcional para estimativas.
   Configure AnaliseRefeicao__NovoFluxo__EstimativaIAHabilitada conforme o teste.
 - O backend inclui Data/TBCA/alimentos_tbca.jsonl.gz fora de wwwroot. Em uma
@@ -39,7 +40,9 @@ Confira a infraestrutura existente antes de criar contêineres/serviços novos:
   de cargas interrompidas. Depois da carga, pode desativar o toggle. Este seed
   completo inicial ainda precisa ser conferido nesse ambiente; não foi feito deploy.
   Novas fontes com outro formato precisam de adapter específico.
-  Guia: docs/ALIMENTACAO-CORRELACAO-V2.md.
+  O índice de termos é preenchido em lotes após migrations, mesmo com o seed
+  desativado; um reinício retoma o preenchimento interrompido.
+  Guia: docs/ALIMENTACAO-CORRELACAO-V2.1.md.
 
 Na pasta da solução, restaure e compile o projeto MoveMind.API. Execute-o com
 dotnet run --project MoveMind.API/MoveMind.API.csproj --no-launch-profile

@@ -19,6 +19,10 @@ separados no relatório.
 
 ## Alimentação e análise de imagens
 
+O fluxo `Novo` executa a [V2.1](docs/ALIMENTACAO-CORRELACAO-V2.1.md), com busca
+indexada no SQL, bases nutricionais em lote e decisão por evidências. Comparativo
+reproduzível, consultas e planos: [performance V2.1](docs/performance/alimentacao-v2.1/README.md).
+
 Catálogo TBCA, prévia/registro manual, análise assíncrona com Gemini, fotos
 privadas no Supabase, confirmação idempotente, edição, histórico e resumo diário
 estão implementados. Contratos, configuração, migration e operação estão no
@@ -77,4 +81,7 @@ No fechamento, build Release sem avisos/erros e 60 testes xUnit passaram com
 SQL habilitado; quatro testes do importador Python também passaram.
 
 Estado e próximas etapas: [planejamento](docs/PLANEJAMENTO-PROJETO.md).
+Fechamento V2.1 em 18/10/2026: build Release sem avisos/erros, 177 testes xUnit
+aprovados e 33 JavaScript. [Fluxo e exemplos](docs/ALIMENTACAO-CORRELACAO-V2.1.md);
+[performance, SQL e planos](docs/performance/alimentacao-v2.1/README.md).
 Registro operacional: [changelog da alimentação](docs/changelogs/0004_backend_2026-10-08_034100_alimentacao-analise-imagens.md).

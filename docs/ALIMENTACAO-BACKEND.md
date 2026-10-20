@@ -2,6 +2,12 @@
 
 Implementado em 07–08/10/2026: foto privada → identificação Gemini → sugestões TBCA → revisão → confirmação → histórico nutricional. Esse é o fluxo Legado. Em 09/10/2026, o fluxo Novo acrescentou correlação Gemini com a foto e candidatos TBCA em lote, um principal pré-selecionado e estimativa opcional identificada como IAEstimada. Consulte [Alimentação V2 e seeder](ALIMENTACAO-CORRELACAO-V2.md) para configuração e novos campos. Open Food Facts, medidas domésticas e telas mobile ficam para outra etapa.
 
+Em 17–18/10/2026, `Novo` evoluiu para a [V2.1](ALIMENTACAO-CORRELACAO-V2.1.md):
+índice SQL de termos, leitura dos alimentos em lote, decisão explícita de
+adequação/identidade/composição e diagnóstico da estimativa por item.
+O [relatório de performance](performance/alimentacao-v2.1/README.md) contém a
+comparação com V2, os SQLs, planos reais/compilados e limitações observadas.
+
 ## Configuração
 
 O fluxo também pode ser testado no [Developer Playground](PLAYGROUND.md),
@@ -30,7 +36,7 @@ As seções abaixo pertencem ao `MoveMind.API/appsettings.json` ou aos provedore
   },
   "AnaliseRefeicao": {
     "Fluxo": "Novo",
-    "NovoFluxo": { "EstimativaIAHabilitada": true, "MaxCandidatosInternos": 15, "ProcessamentoLimiteSegundos": 240 },
+    "NovoFluxo": { "EstimativaIAHabilitada": true, "MaxCandidatosInternos": 15, "MaxPreCandidatosPorItem": 50, "ProcessamentoLimiteSegundos": 240 },
     "IntervaloFilaSegundos": 2,
     "ProcessamentoLimiteSegundos": 120,
     "ExpiracaoHoras": 24,

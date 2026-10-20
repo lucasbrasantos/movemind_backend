@@ -5,7 +5,7 @@
 - Abrir um pull request de `lucas` para `master` exige confirmação explícita do usuário.
 - Consultar `git status` antes de editar e preservar alterações existentes.
 
-## Backend e alimentação — estado em 09/10/2026
+## Backend e alimentação — estado em 18/10/2026
 
 - .NET 8, EF Core/SQL Server, Identity/JWT. Controllers finos em `Areas/API/V1`,
   DTOs/Options em `MoveMind.DAO/Models/API`, interfaces em `IService` e services
@@ -26,6 +26,22 @@
 - Falhas Gemini expõem diagnóstico seguro e prazo de espera em `falha`; não há
   retry/fallback de modelo automático. Reprocessamento antecipado retorna 429
   com Retry-After. Consultar [diagnóstico e cotas](docs/GEMINI-DIAGNOSTICO-E-COTAS.md).
+- O fluxo Novo agora executa V2.1; o baseline V2 está no commit 6880026.
+  Preservar versaoFluxo=2 e identificar novos resultados por versaoImplementacao=2.1.
+  Guia: docs/ALIMENTACAO-CORRELACAO-V2.1.md. Performance/planos reproduzíveis em
+  docs/performance/alimentacao-v2.1. Prévia TBCA usa três SELECTs por refeição,
+  independentemente dos itens; edições preservam snapshots históricos.
+- Desde 20/10, resultados brutos do benchmark ficam em ZIP externo com SHA-256;
+  versionar apenas executor, consolidados e exemplos. Ver EVIDENCIAS.json e
+  samples/INDEX.csv na pasta de performance. Nao adicionar results/ ou ZIP ao Git.
+  Melhoria de temperos/composição está adiada em docs/PLANO-ESTIMATIVAS-ANCORADAS.md.
+- Busca Novo e manual usam AlimentoTermoBusca. Bootstrap versionado/transacional
+  independe do toggle SeedNutricional. Atualizar os termos no commit da importação;
+  importadores externos devem invalidar VersaoIndiceBusca nos alimentos alterados.
+  Índice indisponível é falha recuperável, nunca ausência/fallback de catálogo inteiro.
+- Busca SQL usa temporárias locais com COLLATE DATABASE_DEFAULT e agregação em
+  conjunto; o limite é por item. Falha SQL no catálogo/nutrientes preserva a
+  identificação como CATALOGO_CONSULTA_FALHOU e não autoriza estimativa IA.
 - Ranking V2 considera nome/descrição/preparo e sinônimos, com filtros para
   preparo, receitas e partes de ovo. V1 mantém seu ranking. Open Food Facts,
   normalização de imagens e telas mobile continuam pendentes.

@@ -41,6 +41,11 @@ Os exemplos salvos em **Examples** são ilustrativos; seus IDs/UUIDs não são r
 
 ## Fluxo Novo: principais já preenchidos
 
+O contrato mantém `versaoFluxo=2`. Resultados V2.1 acrescentam
+`versaoImplementacao="2.1"`, `etapasExecutadas`, evidências da correlação e
+`estimativaSolicitada`/`estimativaConcluida`/`motivoEstimativa` por item. As mesmas
+requisições continuam funcionando; consulte o [guia V2.1](../docs/ALIMENTACAO-CORRELACAO-V2.1.md).
+
 1. Configure `AnaliseRefeicao:Fluxo=Novo` no backend e reinicie a API.
 2. Faça upload e consulte a análise até `AguardandoConfirmacao` (versão 2).
    Os scripts dos GETs 02/03 preparam `refeicaoAnaliseV2` uma vez por análise,
@@ -115,3 +120,12 @@ real foi testado no movemind_temp1: Supabase, Gemini nas três etapas, prévia,
 confirmação no playground, repetição idempotente, histórico, edição mantendo
 IAEstimada, foto temporária e exclusão. A importação na UI do Postman fica
 para o usuário; requisições/exemplos foram preparados na collection.
+
+## V2.1 (18/10/2026)
+
+Rotas e requests da collection continuam válidos; o contrato novo é aditivo.
+Use novo UUID de upload e confira `versaoImplementacao=2.1`. Os campos de evidência
+e `motivoEstimativa` explicam TBCA, terceira chamada ou revisão necessária.
+O [guia completo](../docs/ALIMENTACAO-CORRELACAO-V2.1.md) traz o exemplo misto
+TBCA/IA e o passo a passo até edição/exclusão; SQL e planos estão no
+[relatório](../docs/performance/alimentacao-v2.1/README.md).

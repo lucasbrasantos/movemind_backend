@@ -1,5 +1,9 @@
 # Alimentação V2: correlação com a foto e seed do catálogo
 
+> Referência histórica da V2 (`6880026`). O fluxo `Novo` agora executa a
+> [V2.1](ALIMENTACAO-CORRELACAO-V2.1.md), com busca indexada, leitura de refeições
+> em lote e decisões por evidências. Os contratos anteriores continuam válidos.
+
 Implementação de 09/10/2026. Mantém confirmação humana, fila SQL, armazenamento
 privado e contratos de refeições. Open Food Facts, compressão de imagens e
 telas mobile continuam para uma próxima etapa.
