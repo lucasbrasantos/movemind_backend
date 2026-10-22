@@ -2,6 +2,11 @@
 
 API .NET 8 do MoveMind. `master` é a base; desenvolvimento na `lucas`.
 
+Cadastro pendente, confirmação/recuperação por código Gmail, Google/Firebase com
+vínculo seguro e revogação de sessões: [contratos e configuração](docs/AUTH.md).
+O cadastro não retorna JWT antes da confirmação. Publicar de forma coordenada
+com o novo fluxo Android e conferir a conexão antes do startup/migrations.
+
 ## Developer Playground
 
 Interface estática em /dev/nutricao/, hospedada pela própria API e habilitada

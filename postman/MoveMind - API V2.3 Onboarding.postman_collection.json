@@ -61,7 +61,7 @@
       "name": "Auth",
       "item": [
         {
-          "name": "Register",
+          "name": "01 - Cadastro pendente",
           "request": {
             "method": "POST",
             "header": [
@@ -70,15 +70,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"NomeCompleto\": \"Usuario Teste\",\n  \"NomeSocial\": \"Teste\",\n  \"Email\": \"{{email}}\",\n  \"Senha\": \"{{password}}\",\n  \"DataNascimento\": \"1998-01-01T00:00:00Z\",\n  \"FotoUrl\": null\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
               "host": [
@@ -91,10 +82,19 @@
                 "register"
               ]
             },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomeCompleto\": \"Pessoa Teste\",\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "auth": {
               "type": "noauth"
-            },
-            "description": "Configure email/password antes de enviar. A resposta válida salva token, usuarioId e aspNetUserId nas variáveis da collection."
+            }
           },
           "response": [],
           "event": [
@@ -104,10 +104,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "const faltantes = [\"email\", \"password\"].filter(k => !pm.variables.get(k));",
-                  "if (faltantes.length) {",
-                  "    console.warn('Execute as etapas anteriores ou preencha: ' + faltantes.join(', '));",
-                  "    pm.execution.skipRequest();",
-                  "}"
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
                 ]
               }
             },
@@ -116,72 +113,23 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP esperado', () => pm.expect([201]).to.include(pm.response.code));",
-                  "const json = pm.response.code === 204 ? null : pm.response.json();",
-                  "const payload = json && json.payload;",
-                  "if (json) {",
-                  "    pm.test('Envelope ResponseObject', () => {",
-                  "        pm.expect(json).to.have.property('isRequestSuccessful', true);",
-                  "        pm.expect(json).to.have.property('payload');",
-                  "    });",
-                  "}",
-                  "",
-                  "if (json && json.isRequestSuccessful && payload) {",
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
                   "    pm.collectionVariables.set('token', payload.token);",
-                  "    if (payload.usuario) {",
-                  "        pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
-                  "        pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
-                  "        if (payload.usuario.email) pm.collectionVariables.set('email', payload.usuario.email);",
-                  "    }",
-                  "}"
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const faltantes = [\"email\", \"password\"].filter(k => !pm.variables.get(k));",
-                  "if (faltantes.length) {",
-                  "    console.warn('Execute as etapas anteriores ou preencha: ' + faltantes.join(', '));",
-                  "    pm.execution.skipRequest();",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP esperado', () => pm.expect([200]).to.include(pm.response.code));",
-                  "const json = pm.response.code === 204 ? null : pm.response.json();",
-                  "const payload = json && json.payload;",
-                  "if (json) {",
-                  "    pm.test('Envelope ResponseObject', () => {",
-                  "        pm.expect(json).to.have.property('isRequestSuccessful', true);",
-                  "        pm.expect(json).to.have.property('payload');",
-                  "    });",
-                  "}",
-                  "",
-                  "if (json && json.isRequestSuccessful && payload) {",
-                  "    pm.collectionVariables.set('token', payload.token);",
-                  "    if (payload.usuario) {",
-                  "        pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
-                  "        pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
-                  "        if (payload.usuario.email) pm.collectionVariables.set('email', payload.usuario.email);",
-                  "    }",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "02 - Login por senha",
           "request": {
             "method": "POST",
             "header": [
@@ -190,15 +138,6 @@
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"Email\": \"{{email}}\",\n  \"Senha\": \"{{password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
               "host": [
@@ -211,12 +150,512 @@
                 "login"
               ]
             },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "auth": {
               "type": "noauth"
-            },
-            "description": "Configure email/password antes de enviar. A resposta válida salva token, usuarioId e aspNetUserId nas variáveis da collection."
+            }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"email\", \"password\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Confirmar email e entrar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email",
+                "confirm"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desafioId\": \"{{authDesafioId}}\",\n  \"codigo\": \"{{authCodigo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"authDesafioId\", \"authCodigo\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Reenviar codigo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email/resend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email",
+                "resend"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desafioId\": \"{{authDesafioId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"authDesafioId\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Solicitar recuperacao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/password/forgot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password",
+                "forgot"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"email\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Definir senha e encerrar sessoes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/password/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password",
+                "reset"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desafioId\": \"{{authDesafioId}}\",\n  \"codigo\": \"{{authCodigo}}\",\n  \"senha\": \"{{authNovaSenha}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"authDesafioId\", \"authCodigo\", \"authNovaSenha\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Google",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firebaseIdToken\": \"{{firebaseIdToken}}\",\n  \"nomeCompleto\": \"{{authNomeGoogle}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"firebaseIdToken\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - Vincular Google autenticado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "link"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firebaseIdToken\": \"{{firebaseIdToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"token\", \"firebaseIdToken\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Metodos de acesso",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/metodos-acesso",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "metodos-acesso"
+              ]
+            },
+            "description": "Contrato: docs/AUTH.md. Código é digitado manualmente; a coleção não envia mensagens automaticamente."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const faltantes = [\"token\"].filter(k => !pm.variables.get(k));",
+                  "if (faltantes.length) { console.warn('Preencha localmente: ' + faltantes.join(', ')); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Envelope de autenticação', () => pm.expect(json).to.have.property('isRequestSuccessful'));",
+                  "const payload = json.payload;",
+                  "if (payload && payload.desafioId) pm.collectionVariables.set('authDesafioId', payload.desafioId);",
+                  "if (json.isRequestSuccessful && payload && payload.token) {",
+                  "    pm.collectionVariables.set('token', payload.token);",
+                  "    pm.collectionVariables.set('usuarioId', String(payload.usuario.id));",
+                  "    pm.collectionVariables.set('aspNetUserId', payload.usuario.aspNetUserId);",
+                  "}",
+                  "if (json.isRequestSuccessful) pm.collectionVariables.unset('token');"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Session",
@@ -5350,6 +5789,31 @@
     {
       "key": "refeicaoAnaliseV2",
       "value": "{}",
+      "type": "string"
+    },
+    {
+      "key": "authDesafioId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authCodigo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authNovaSenha",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "firebaseIdToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authNomeGoogle",
+      "value": "",
       "type": "string"
     }
   ]

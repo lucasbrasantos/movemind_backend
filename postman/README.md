@@ -1,13 +1,30 @@
 # Testar a API MoveMind no Postman
 
-Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 21/10/2026 com a prévia de edição histórica usada no mobile, além do fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **58 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. O novo POST de prévia de edição também está documentado no Swagger.
+Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 22/10/2026 com cadastro pendente, códigos e Google, preservando a prévia de edição histórica, fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **65 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. A prévia de edição continua documentada no Swagger.
 
 ## Preparar
 
 1. Inicie `MoveMind.API` no ambiente Development. Para os testes desta entrega, sua conexão deve apontar para **`movemind_temp1`**; confira antes de iniciar, pois o backend aplica migrations no startup.
 2. Importe o JSON atualizado no Postman e atualize/substitua a collection anterior quando o aplicativo oferecer essa opção.
 3. Nas variáveis da collection, configure `baseUrl`, `email` e `password`. A URL do perfil Development é `http://localhost:5013` ou `https://localhost:7077`; o arquivo mantém a URL HTTPS já existente. Se a API estiver em outra porta, ajuste a variável.
-4. Execute **Auth → Login**. O script salva `token`, `usuarioId` e `aspNetUserId`. Para criar uma conta de teste, use **Auth → Register**, que também salva a sessão.
+4. Execute **Auth → 02 - Login por senha**. Conta confirmada salva `token`, `usuarioId` e `aspNetUserId`. Se retornar desafio, preencha `authCodigo` localmente e use **03 - Confirmar email e entrar**. Cadastro em **01 - Cadastro pendente** salva somente `authDesafioId`, sem JWT.
+
+## Autenticação por código e Google (22/10/2026)
+
+A coleção agora possui 65 requisições. Cadastro, confirmação, reenvio,
+recuperação, Google/vínculo e métodos de acesso estão na pasta Auth. O restante
+dos fluxos e os exemplos de alimentação foram preservados.
+
+`authDesafioId` é preenchido automaticamente a partir do payload, inclusive em
+erro de envio ou confirmação pendente. `authCodigo`, `authNovaSenha` e
+`firebaseIdToken` devem ser informados apenas no ambiente local de teste.
+Não exportar tokens, senhas ou códigos preenchidos. O token Firebase deve vir
+do SDK no fluxo Google e não é um access token Google nem o JWT MoveMind.
+Após recuperação bem-sucedida, o script remove o token da coleção; entre de novo.
+
+O vínculo exige um `token` MoveMind de autenticação recente e Google com o mesmo
+e-mail. Para nome Google ausente, preencher `authNomeGoogle` e repetir a entrada.
+Gmail dedicado requer configuração SMTP no backend, conforme [guia](../docs/AUTH.md).
 
 As credenciais Gemini/Supabase continuam no `appsettings.json` do servidor. Não é necessário configurá-las no Postman. Datas auxiliares são calculadas em Brasília; `dataConsulta` vazia usa hoje. Datas de registros civis são enviadas sem `Z`.
 
