@@ -3238,6 +3238,55 @@
               ]
             },
             {
+              "name": "04b - Prévia de edição com base histórica (sem gravar)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/me/registros/refeicoes/{{refeicaoId}}/previa",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "registros",
+                    "refeicoes",
+                    "{{refeicaoId}}",
+                    "previa"
+                  ]
+                },
+                "description": "Calcula a edição sem salvar. Use o snapshot completo de itens e a versao atual. IDs pertencem à refeição; mudança de gramas mantém a base histórica. Nutrientes manuais omitidos preservam; [] limpa. Versão divergente retorna 409. O resultado não altera variáveis da refeição.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{refeicaoEdicaoCorpo}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Prévia ou conflito de versão\", function () { pm.expect([200, 409]).to.include(pm.response.code); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "05 - Editar porção preservando o snapshot",
               "event": [
                 {

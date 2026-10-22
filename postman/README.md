@@ -1,6 +1,6 @@
 # Testar a API MoveMind no Postman
 
-Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 09/10/2026 com o fluxo V2, consulta de alternativas e exemplos de IAEstimada. A collection contém **57 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. As **44 operações do Swagger** estão representadas na collection.
+Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 21/10/2026 com a prévia de edição histórica usada no mobile, além do fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **58 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. O novo POST de prévia de edição também está documentado no Swagger.
 
 ## Preparar
 
@@ -129,3 +129,9 @@ e `motivoEstimativa` explicam TBCA, terceira chamada ou revisão necessária.
 O [guia completo](../docs/ALIMENTACAO-CORRELACAO-V2.1.md) traz o exemplo misto
 TBCA/IA e o passo a passo até edição/exclusão; SQL e planos estão no
 [relatório](../docs/performance/alimentacao-v2.1/README.md).
+# Prévia de edição para o mobile
+
+Na pasta **Alimentação → Histórico e edição**, execute **04b - Prévia de edição
+com base histórica (sem gravar)** antes do PUT. Usa `refeicaoId`, a `versao` e
+os IDs dos itens atuais. Altere os gramas no corpo para conferir o cálculo sem
+gravar. Não atualiza as variáveis da refeição; uma versão antiga retorna 409.

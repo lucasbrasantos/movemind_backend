@@ -125,6 +125,7 @@ Rotas usam JWT e o envelope `ResponseObject`: `isRequestSuccessful`, `message`, 
 | DELETE `/analises/{id}` | Cancelar análise não confirmada; 204 |
 | GET `/analises/{id}/foto` | URL temporária + `expiraEmUtc` |
 | POST `/previa` | Validar e calcular sem gravar |
+| POST `/{id}/previa` | Prévia de edição com versão, proprietário e base histórica; sem gravação |
 | POST na base | Confirmar refeição manual ou associada a análise; 201, repetição 200 |
 | GET na base | Histórico paginado: `Data` ou intervalo inclusivo `Inicio`/`Fim`, busca/ordenação por data |
 | GET `/{id}` | Detalhes, itens, nutrientes consumidos, totais e `versao` |
@@ -188,6 +189,19 @@ Detalhes conservam seis casas decimais. Resumos usam duas e `AwayFromZero`. Tra�
 ## Edição e idempotência
 
 Na edição, enviar o formulário completo, `versao` retornada no GET e os IDs dos itens que serão preservados. Item omitido é removido; item novo não tem ID. A versão evita sobrescrever uma edição/exclusão concorrente (409).
+
+Antes do PUT, `POST /api/v1/me/registros/refeicoes/{id}/previa` aceita o mesmo
+`RegistroRefeicaoEdicaoRequestDTO`, incluindo `versao`. Retorna
+`RefeicaoPreviaResponseDTO`, sem modificar a refeição, os snapshots ou a versão.
+Proprietário incorreto retorna 404; versão divergente retorna 409; IDs de itens
+de outra refeição são rejeitados. A preparação é a mesma do PUT: porção alterada
+usa a base histórica, troca de alimento consulta uma nova base e nutrientes
+manuais omitidos preservam os valores; uma lista vazia os limpa. A prévia de
+criação `/previa` permanece independente. Não houve migration para esse endpoint.
+
+O aplicativo Flutter passou a consumir este contrato na Etapa 2 de alimentação.
+O teste HTTP opt-in no mobile percorre upload, análise real, confirmação
+idempotente, histórico, prévia sem gravação, PUT e exclusão no `movemind_temp1`.
 
 Mesmo alimento e nutrientes manuais omitidos mantêm a base histórica. Alteração dos gramas usa essa base; mudança de alimento carrega uma nova composição TBCA. Item preservado sem alteração dos gramas conserva exatamente suas quantidades, inclusive em registros legados. Para trocar a composição manual, enviar explicitamente `nutrientesManuaisPor100g`; lista vazia remove os nutrientes informados.
 
@@ -261,4 +275,4 @@ O tooling EF Core também confirmou ausência de alterações de modelo pendente
 
 Em 09/10/2026, a correlação V2 e o seeder .NET foram validados: 147 testes xUnit passaram com SQL habilitado (um teste real opt-in ignorado), 32 testes Node passaram e o ciclo real completo foi exercitado com Gemini/Supabase, incluindo confirmação pelo playground e limpeza após exclusão. Build/publicação Release e ausência de alterações de modelo pendentes também foram conferidos. Detalhes e limites no [guia V2](ALIMENTACAO-CORRELACAO-V2.md).
 
-Os testes comprovam o fluxo e os contratos. Precisão da estimativa visual de porção e da correlação exige avaliação com fotos reais variadas; a interface pede revisão. Implementação/validação das telas mobile permanece para as próximas etapas. Não foi executado scraping. A [coleção Postman e seu guia](../postman/README.md) também são versionados neste repositório para uso em outros ambientes.
+Os testes comprovam o fluxo e os contratos. Precisão da estimativa visual de porção e da correlação exige avaliação com fotos reais variadas; a interface pede revisão. O fluxo mobile real foi integrado na Etapa 2; câmera/permissões e HEIC/iPhone têm validação própria no guia mobile docs/MEALS.md. Não foi executado scraping. A [coleção Postman e seu guia](../postman/README.md) também são versionados neste repositório para uso em outros ambientes.
