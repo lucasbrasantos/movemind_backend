@@ -6,6 +6,7 @@ namespace MoveMind.DAO.IService
     public interface IRegistroRefeicaoService
     {
         Task<ServiceResult<RefeicaoPreviaResponseDTO>> PreviaAsync(int usuarioId, RefeicaoPreviaRequestDTO request, CancellationToken cancellationToken = default);
+        Task<ServiceResult<RefeicaoPreviaResponseDTO>> PreviaEdicaoAsync(int usuarioId, int id, RegistroRefeicaoEdicaoRequestDTO request, CancellationToken cancellationToken = default);
         Task<ServiceResult<RegistroRefeicaoResponseDTO>> CriarAsync(int usuarioId, RegistroRefeicaoRequestDTO request, CancellationToken cancellationToken = default);
         Task<ServiceResult<RegistroRefeicaoResponseDTO>> AtualizarAsync(int usuarioId, int id, RegistroRefeicaoEdicaoRequestDTO request, CancellationToken cancellationToken = default);
         Task<ServiceResult<RegistroRefeicaoResponseDTO>> ObterAsync(int usuarioId, int id, CancellationToken cancellationToken = default);

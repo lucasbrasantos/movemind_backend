@@ -82,6 +82,25 @@ namespace MoveMind.DAO.Service
             }));
         }
 
+        public async Task<ServiceResult<RefeicaoPreviaResponseDTO>> PreviaEdicaoAsync(int usuarioId, int id, RegistroRefeicaoEdicaoRequestDTO request, CancellationToken cancellationToken = default)
+        {
+            var erro = Validar(request);
+            if (erro is not null) return ServiceResult<RefeicaoPreviaResponseDTO>.ValidationError(erro);
+            var registro = await Registros(usuarioId).Include(r => r.Itens).ThenInclude(i => i.Nutrientes).ThenInclude(n => n.Nutriente)
+                .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+            if (registro is null) return ServiceResult<RefeicaoPreviaResponseDTO>.NotFound("Refeicao nao encontrada.");
+            if (request.Versao == Guid.Empty || request.Versao != registro.Versao)
+                return ServiceResult<RefeicaoPreviaResponseDTO>.Conflict("Refeicao alterada. Consulte a versao atual antes de editar.");
+            var (itens, erroItens) = await PrepararItensAsync(request.Itens, registro, usuarioId, request.AnaliseId, cancellationToken);
+            if (erroItens is not null) return ServiceResult<RefeicaoPreviaResponseDTO>.ValidationError(erroItens);
+            return ServiceResult<RefeicaoPreviaResponseDTO>.Ok(Map(new RegistroRefeicao
+            {
+                DataHoraRegistro = request.DataHoraRegistro.HasValue ? Data(request.DataHoraRegistro) : registro.DataHoraRegistro,
+                Descricao = request.Descricao.Trim(), Categoria = Texto(request.Categoria),
+                Observacoes = Texto(request.Observacoes), Itens = itens
+            }));
+        }
+
         public async Task<ServiceResult<RegistroRefeicaoResponseDTO>> CriarAsync(int usuarioId, RegistroRefeicaoRequestDTO request, CancellationToken cancellationToken = default)
         {
             if (request is null || request.IdRequisicao == Guid.Empty) return ServiceResult<RegistroRefeicaoResponseDTO>.ValidationError("IdRequisicao e obrigatorio.");

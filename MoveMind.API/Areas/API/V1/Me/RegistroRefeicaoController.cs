@@ -26,6 +26,17 @@ namespace MoveMind.API.Areas.API.V1.Me
             return this.CreateResponse(await _service.PreviaAsync(usuarioId.Value, request, cancellationToken));
         }
 
+        /// <summary>Calcula a edição com a base histórica, sem gravar. Exige a versão atual e itens pertencentes à refeição.</summary>
+        [HttpPost("{id:int}/previa")]
+        [ProducesResponseType(typeof(ResponseObject<RefeicaoPreviaResponseDTO>), 200)]
+        [ProducesResponseType(typeof(ResponseObject<RefeicaoPreviaResponseDTO>), 409)]
+        public async Task<IActionResult> PreviaEdicao(int id, [FromBody] RegistroRefeicaoEdicaoRequestDTO request, CancellationToken cancellationToken)
+        {
+            var usuarioId = this.GetUsuarioId();
+            if (!usuarioId.HasValue) return this.CreateResponse(ServiceResult<RefeicaoPreviaResponseDTO>.Unauthorized("Sessao invalida."));
+            return this.CreateResponse(await _service.PreviaEdicaoAsync(usuarioId.Value, id, request, cancellationToken));
+        }
+
         [HttpPost]
         [ProducesResponseType(typeof(ResponseObject<RegistroRefeicaoResponseDTO>), 201)]
         public async Task<IActionResult> Criar([FromBody] RegistroRefeicaoRequestDTO request, CancellationToken cancellationToken)
