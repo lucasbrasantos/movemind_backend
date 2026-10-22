@@ -28,7 +28,8 @@ namespace MoveMind.API.Extensions
                 Message = result.Success ? result.Message : string.Empty,
                 ErrorMessage = result.Success ? string.Empty : result.Message,
                 ShowSuccessMessage = result.ShowSuccessMessage,
-                Payload = null
+                Payload = null,
+                Code = result.Code
             };
         }
 
@@ -40,7 +41,8 @@ namespace MoveMind.API.Extensions
                 Message = result.Success ? result.Message : string.Empty,
                 ErrorMessage = result.Success ? string.Empty : result.Message,
                 ShowSuccessMessage = result.ShowSuccessMessage,
-                Payload = result.Data
+                Payload = result.Data,
+                Code = result.Code
             };
         }
 

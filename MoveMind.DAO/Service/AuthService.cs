@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using MoveMind.DAO.Data;
@@ -7,149 +9,96 @@ using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
 using MoveMind.Util.Responses;
+using System.Data;
 using System.IdentityModel.Tokens.Jwt;
-using System.Net;
 using System.Security.Claims;
 using System.Text;
 
-namespace MoveMind.DAO.Service
+namespace MoveMind.DAO.Service;
+
+public partial class AuthService : IAuthService
 {
-    public class AuthService : IAuthService
+    public const string GoogleProvider = "Google";
+    public const string Confirmacao = "confirmacao_email";
+    public const string Recuperacao = "recuperacao_senha";
+    private readonly ApplicationDbContext _context;
+    private readonly UserManager<ApplicationUser> _users;
+    private readonly JwtOptions _jwt;
+    private readonly IEmailAutenticacao _email;
+    private readonly IVerificadorIdentidadeGoogle _google;
+    private readonly TimeProvider _time;
+    private readonly ILogger<AuthService> _logger;
+    private readonly PasswordHasher<DesafioAutenticacao> _hasher = new();
+    private DateTime Agora => _time.GetUtcNow().UtcDateTime;
+
+    public AuthService(ApplicationDbContext context, UserManager<ApplicationUser> users,
+        IOptions<JwtOptions> jwt, IEmailAutenticacao email, IVerificadorIdentidadeGoogle google,
+        TimeProvider time, ILogger<AuthService> logger)
     {
-        private const string UsuarioRole = "Usuario";
+        _context = context; _users = users; _jwt = jwt.Value; _email = email;
+        _google = google; _time = time; _logger = logger;
+    }
 
-        private readonly ApplicationDbContext _context;
-        private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IOptions<JwtOptions> _jwtOptions;
+    private static ServiceResult<object> Erro(string code, string message, int status = 400, object? payload = null) =>
+        new() { Success = false, Message = message, Code = code, StatusCode = status, Data = payload };
 
-        public AuthService(
-            ApplicationDbContext context,
-            UserManager<ApplicationUser> userManager,
-            IOptions<JwtOptions> jwtOptions)
+    private async Task<IDbContextTransaction?> TransacaoAsync(CancellationToken ct) =>
+        _context.Database.IsRelational() ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+
+    private static async Task CommitAsync(IDbContextTransaction? transaction, CancellationToken ct)
+    {
+        if (transaction is not null) await transaction.CommitAsync(ct);
+    }
+
+    // A mesma trava protege envio, tentativas, consumo e redefinição entre instâncias da API.
+    private async Task<ApplicationUser> TravarUsuarioAsync(string id, CancellationToken ct)
+    {
+        var user = await (_context.Database.IsSqlServer()
+            ? _context.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}").SingleAsync(ct)
+            : _context.Users.SingleAsync(x => x.Id == id, ct));
+        await _context.Entry(user).ReloadAsync(ct);
+        return user;
+    }
+
+    private Task<Usuario?> PerfilAsync(string id, CancellationToken ct) =>
+        _context.Usuarios.FirstOrDefaultAsync(x => x.AspNetUserId == id, ct);
+
+    private async Task<AuthResponseDTO> SessaoAsync(ApplicationUser user, Usuario perfil, CancellationToken ct, long? autenticadoEm = null)
+    {
+        perfil.UltimoAcessoEm = Agora;
+        await _context.SaveChangesAsync(ct);
+        var roles = (await _users.GetRolesAsync(user)).ToArray();
+        var expiresAt = Agora.AddMinutes(_jwt.ExpiresMinutes);
+        var claims = new List<Claim>
         {
-            _context = context;
-            _userManager = userManager;
-            _jwtOptions = jwtOptions;
-        }
+            new(JwtRegisteredClaimNames.Sub, user.Id), new(ClaimTypes.NameIdentifier, user.Id),
+            new(ClaimTypes.Email, user.Email ?? ""), new("usuarioId", perfil.Id.ToString()),
+            new("session_version", user.VersaoSessao.ToString()),
+            new("auth_time", (autenticadoEm ?? _time.GetUtcNow().ToUnixTimeSeconds()).ToString(), ClaimValueTypes.Integer64),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+        claims.AddRange(roles.Select(x => new Claim(ClaimTypes.Role, x)));
+        var token = new JwtSecurityToken(_jwt.Issuer, _jwt.Audience, claims, Agora, expiresAt,
+            new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key)), SecurityAlgorithms.HmacSha256));
+        perfil.AspNetUser = user;
+        return new AuthResponseDTO { Token = new JwtSecurityTokenHandler().WriteToken(token), ExpiresAt = expiresAt,
+            Usuario = UsuarioService.Map(perfil), Roles = roles };
+    }
 
-        public async Task<ServiceResult<AuthResponseDTO>> RegistrarAsync(RegisterRequestDTO request, CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.ValidationError("Email e obrigatorio.");
-            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.ValidationError("Senha e obrigatoria.");
-            if (string.IsNullOrWhiteSpace(request.NomeCompleto)) return ServiceResult<AuthResponseDTO>.ValidationError("Nome completo e obrigatorio.");
+    private async Task<(Usuario? Perfil, string? Erro)> CriarPerfilAsync(ApplicationUser user, string nome, CancellationToken ct)
+    {
+        var perfil = new Usuario { AspNetUserId = user.Id, NomeCompleto = nome.Trim(), Ativo = true, DataCadastro = Agora };
+        _context.Usuarios.Add(perfil);
+        var papel = await _users.AddToRoleAsync(user, "Usuario");
+        if (!papel.Succeeded) return (null, "Não foi possível atribuir o acesso ao usuário.");
+        await _context.SaveChangesAsync(ct);
+        return (perfil, null);
+    }
 
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-
-            var applicationUser = new ApplicationUser
-            {
-                UserName = request.Email.Trim(),
-                Email = request.Email.Trim(),
-                EmailConfirmed = false
-            };
-
-            var identityResult = await _userManager.CreateAsync(applicationUser, request.Senha);
-
-            if (!identityResult.Succeeded)
-            {
-                return ServiceResult<AuthResponseDTO>.ValidationError(string.Join(" ", identityResult.Errors.Select(e => e.Description)));
-            }
-
-            var usuario = new Usuario
-            {
-                AspNetUserId = applicationUser.Id,
-                NomeCompleto = request.NomeCompleto.Trim(),
-                NomeSocial = string.IsNullOrWhiteSpace(request.NomeSocial) ? null : request.NomeSocial.Trim(),
-                DataNascimento = request.DataNascimento,
-                FotoUrl = string.IsNullOrWhiteSpace(request.FotoUrl) ? null : request.FotoUrl.Trim(),
-                Ativo = true,
-                DataCadastro = DateTime.UtcNow
-            };
-
-            _context.Usuarios.Add(usuario);
-            await _context.SaveChangesAsync(cancellationToken);
-
-            var roleResult = await _userManager.AddToRoleAsync(applicationUser, UsuarioRole);
-
-            if (!roleResult.Succeeded)
-            {
-                return ServiceResult<AuthResponseDTO>.ValidationError(string.Join(" ", roleResult.Errors.Select(e => e.Description)));
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-
-            applicationUser.Usuario = usuario;
-
-            return ServiceResult<AuthResponseDTO>.Created(await GerarRespostaAsync(applicationUser, usuario, cancellationToken), "Usuario registrado com sucesso.");
-        }
-
-        public async Task<ServiceResult<AuthResponseDTO>> LoginAsync(LoginRequestDTO request, CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(request.Email)) return ServiceResult<AuthResponseDTO>.ValidationError("Email e obrigatorio.");
-            if (string.IsNullOrWhiteSpace(request.Senha)) return ServiceResult<AuthResponseDTO>.ValidationError("Senha e obrigatoria.");
-
-            var applicationUser = await _userManager.FindByEmailAsync(request.Email.Trim());
-
-            if (applicationUser is null)
-            {
-                return ServiceResult<AuthResponseDTO>.Unauthorized("Credenciais invalidas.");
-            }
-
-            var senhaValida = await _userManager.CheckPasswordAsync(applicationUser, request.Senha);
-
-            if (!senhaValida)
-            {
-                return ServiceResult<AuthResponseDTO>.Unauthorized("Credenciais invalidas.");
-            }
-
-            var usuario = await _context.Usuarios
-                .Include(e => e.AspNetUser)
-                .FirstOrDefaultAsync(e => e.AspNetUserId == applicationUser.Id, cancellationToken);
-
-            if (usuario is null)
-            {
-                return ServiceResult<AuthResponseDTO>.NotFound("Perfil de usuario nao encontrado.");
-            }
-
-            usuario.UltimoAcessoEm = DateTime.UtcNow;
-            await _context.SaveChangesAsync(cancellationToken);
-
-            return ServiceResult<AuthResponseDTO>.Ok(await GerarRespostaAsync(applicationUser, usuario, cancellationToken));
-        }
-
-        private async Task<AuthResponseDTO> GerarRespostaAsync(ApplicationUser applicationUser, Usuario usuario, CancellationToken cancellationToken)
-        {
-            var roles = (await _userManager.GetRolesAsync(applicationUser)).ToArray();
-            var expiresAt = DateTime.UtcNow.AddMinutes(_jwtOptions.Value.ExpiresMinutes);
-
-            var claims = new List<Claim>
-            {
-                new(JwtRegisteredClaimNames.Sub, applicationUser.Id),
-                new(ClaimTypes.NameIdentifier, applicationUser.Id),
-                new(ClaimTypes.Email, applicationUser.Email ?? string.Empty),
-                new("usuarioId", usuario.Id.ToString())
-            };
-
-            claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
-
-            var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.Value.Key));
-            var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
-            var token = new JwtSecurityToken(
-                issuer: _jwtOptions.Value.Issuer,
-                audience: _jwtOptions.Value.Audience,
-                claims: claims,
-                notBefore: DateTime.UtcNow,
-                expires: expiresAt,
-                signingCredentials: credentials);
-
-            usuario.AspNetUser = applicationUser;
-
-            return new AuthResponseDTO
-            {
-                Token = new JwtSecurityTokenHandler().WriteToken(token),
-                ExpiresAt = expiresAt,
-                Usuario = UsuarioService.Map(usuario),
-                Roles = roles
-            };
-        }
+    public async Task<MetodosAcessoDTO?> MetodosAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _users.FindByIdAsync(userId);
+        if (user is null || (await PerfilAsync(userId, cancellationToken))?.Ativo != true) return null;
+        return new(await _users.HasPasswordAsync(user), (await _users.GetLoginsAsync(user)).Any(x => x.LoginProvider == GoogleProvider));
     }
 }

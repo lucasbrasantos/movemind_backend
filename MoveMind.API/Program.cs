@@ -20,6 +20,7 @@ using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.MSSqlServer;
 using System.Text;
+using MoveMind.API.Services;
 
 namespace MoveMind.API
 {
@@ -49,6 +50,13 @@ namespace MoveMind.API
             });
 
             builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
+            builder.Services.Configure<SmtpOptions>(config.GetSection("Smtp"));
+            builder.Services.Configure<FirebaseAdminOptions>(config.GetSection("FirebaseAdmin"));
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddSingleton<IVerificadorIdentidadeGoogle, FirebaseGoogleVerifier>();
+            builder.Services.AddScoped<IEmailAutenticacao, SmtpEmailAutenticacao>();
+            builder.Services.AddScoped<SessionTokenValidator>();
+            builder.Services.AddRateLimiter(AuthRateLimiting.Configure);
             builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
             builder.Services.Configure<GeminiOptions>(config.GetSection("Gemini"));
             builder.Services.Configure<SupabaseOptions>(config.GetSection("Supabase"));
@@ -65,7 +73,7 @@ namespace MoveMind.API
                 options.InvalidModelStateResponseFactory = context =>
                 {
                     var path = context.HttpContext.Request.Path;
-                    if (!path.StartsWithSegments("/api/v1/alimentos") && !path.StartsWithSegments("/api/v1/me/registros/refeicoes"))
+                    if (!path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/alimentos") && !path.StartsWithSegments("/api/v1/me/registros/refeicoes"))
                         return respostaPadrao(context);
                     return new BadRequestObjectResult(new ResponseObject<object>
                     {
@@ -113,6 +121,8 @@ namespace MoveMind.API
                     options.Password.RequireUppercase = true;
                     options.Password.RequireNonAlphanumeric = true;
                     options.User.RequireUniqueEmail = true;
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();
@@ -135,6 +145,15 @@ namespace MoveMind.API
                         ValidAudience = jwtOptions.Audience,
                         IssuerSigningKey = signingKey,
                         ClockSkew = TimeSpan.FromMinutes(2)
+                    };
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = async context =>
+                        {
+                            var validator = context.HttpContext.RequestServices.GetRequiredService<SessionTokenValidator>();
+                            if (!await validator.ValidarAsync(context.Principal!, context.HttpContext.RequestAborted))
+                                context.Fail("Sessão inválida ou revogada.");
+                        }
                     };
                 });
 
@@ -183,6 +202,8 @@ namespace MoveMind.API
             app.UseMiddleware<ExceptionHandlingMiddleware>();
             app.UseSerilogRequestLogging();
             app.UseDeveloperPlayground();
+            app.UseRouting();
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();

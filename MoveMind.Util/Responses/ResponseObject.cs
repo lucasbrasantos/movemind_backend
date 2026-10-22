@@ -7,5 +7,6 @@ namespace MoveMind.Util.Responses
         public string ErrorMessage { get; set; } = string.Empty;
         public bool ShowSuccessMessage { get; set; }
         public T? Payload { get; set; }
+        public string? Code { get; set; }
     }
 }

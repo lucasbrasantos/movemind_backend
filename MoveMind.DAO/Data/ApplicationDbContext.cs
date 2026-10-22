@@ -70,6 +70,7 @@ namespace MoveMind.DAO.Data
             base.OnModelCreating(modelBuilder);
 
             ConfigureIdentity(modelBuilder);
+            ConfigureAuth(modelBuilder);
             ConfigureSaude(modelBuilder);
             ConfigureRegistros(modelBuilder);
             ConfigureNutricao(modelBuilder);

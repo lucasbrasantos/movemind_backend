@@ -7,6 +7,7 @@ namespace MoveMind.Util.Responses
         public ServiceResultType Type { get; set; } = ServiceResultType.Success;
         public bool ShowSuccessMessage { get; set; }
         public int? StatusCode { get; set; }
+        public string? Code { get; set; }
 
         public static ServiceResult New(
             bool success,

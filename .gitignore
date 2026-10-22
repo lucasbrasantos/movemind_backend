@@ -366,3 +366,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Credencial privada Firebase Admin: somente na configuração local/servidor
+/MoveMind.API/keys/*
+!/MoveMind.API/keys/README.md
