@@ -5,6 +5,10 @@ perfil, papéis e histórico. Firebase comprova a identidade Google; somente o
 JWT MoveMind autoriza a API. Não há modo convidado, notificações ou integração
 Apple nesta entrega.
 
+Os status e códigos de autenticação foram preservados na padronização de
+[erros e diagnóstico HTTP](ERROS-E-DIAGNOSTICO.md). Todas as chamadas recebem
+`X-Request-ID`; respostas de desafio e `Retry-After` mantêm seus contratos.
+
 ## Contrato
 
 Todas as respostas preservam `isRequestSuccessful`, `message`, `errorMessage`,

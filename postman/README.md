@@ -1,6 +1,12 @@
 # Testar a API MoveMind no Postman
 
-Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 22/10/2026 com cadastro pendente, códigos e Google, preservando a prévia de edição histórica, fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **65 requisições e 41 exemplos salvos**, incluindo variações do mesmo endpoint. A prévia de edição continua documentada no Swagger.
+Etapa 1: a coleção gera `X-Request-ID` por chamada e confere seu retorno. A pasta
+**Diagnostico - exemplos de erros** acrescenta cinco GETs e exemplos 404 de rota,
+refeição, confirmação e análises. São 70 requisições e 46 exemplos salvos; os IDs
+dos exemplos são ilustrativos. Códigos e implantação em
+[ERROS-E-DIAGNOSTICO.md](../docs/ERROS-E-DIAGNOSTICO.md). Publicar a API primeiro.
+
+Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 22/10/2026 com cadastro pendente, códigos, Google e diagnóstico HTTP, preservando a prévia de edição histórica, fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **70 requisições e 46 exemplos salvos**, incluindo variações do mesmo endpoint. A prévia de edição continua documentada no Swagger.
 
 ## Preparar
 
@@ -11,7 +17,7 @@ Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json
 
 ## Autenticação por código e Google (22/10/2026)
 
-A coleção agora possui 65 requisições. Cadastro, confirmação, reenvio,
+A coleção agora possui 70 requisições. Cadastro, confirmação, reenvio,
 recuperação, Google/vínculo e métodos de acesso estão na pasta Auth. O restante
 dos fluxos e os exemplos de alimentação foram preservados.
 

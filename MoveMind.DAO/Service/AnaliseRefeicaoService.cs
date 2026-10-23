@@ -112,7 +112,7 @@ namespace MoveMind.DAO.Service
         public async Task<ServiceResult<AnaliseRefeicaoResponseDTO>> ObterAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
         {
             var analise = await _context.AnalisesImagemRefeicao.FirstOrDefaultAsync(a => a.Id == id && a.UsuarioId == usuarioId, cancellationToken);
-            return analise is null ? ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Analise nao encontrada.")
+            return analise is null ? ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Analise nao encontrada.", code: ResponseErrorCodes.AnalysisNotFound)
                 : ServiceResult<AnaliseRefeicaoResponseDTO>.Ok(Map(await ExpirarSeNecessarioAsync(analise, cancellationToken)));
         }
 
@@ -120,14 +120,14 @@ namespace MoveMind.DAO.Service
         {
             var id = await _context.AnalisesImagemRefeicao.AsNoTracking().Where(a => a.UsuarioId == usuarioId && a.IdRequisicao == idRequisicao)
                 .Select(a => (int?)a.Id).FirstOrDefaultAsync(cancellationToken);
-            return id.HasValue ? await ObterAsync(usuarioId, id.Value, cancellationToken) : ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Requisicao de analise nao encontrada.");
+            return id.HasValue ? await ObterAsync(usuarioId, id.Value, cancellationToken) : ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Requisicao de analise nao encontrada.", code: ResponseErrorCodes.AnalysisRequestNotFound);
         }
 
         public async Task<ServiceResult<AnaliseRefeicaoResponseDTO>> ReprocessarAsync(int usuarioId, int id, ReprocessarAnaliseRequestDTO request, CancellationToken cancellationToken = default)
         {
             if (request is null || request.IdRequisicao == Guid.Empty) return ServiceResult<AnaliseRefeicaoResponseDTO>.ValidationError("IdRequisicao e obrigatorio para reprocessar.");
             var analise = await _context.AnalisesImagemRefeicao.FirstOrDefaultAsync(a => a.Id == id && a.UsuarioId == usuarioId, cancellationToken);
-            if (analise is null) return ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Analise nao encontrada.");
+            if (analise is null) return ServiceResult<AnaliseRefeicaoResponseDTO>.NotFound("Analise nao encontrada.", code: ResponseErrorCodes.AnalysisNotFound);
             analise = await ExpirarSeNecessarioAsync(analise, cancellationToken);
             var requisicoes = JsonSerializer.Deserialize<List<Guid>>(analise.ReprocessamentosJson) ?? [];
             if (requisicoes.Contains(request.IdRequisicao)) return ServiceResult<AnaliseRefeicaoResponseDTO>.Ok(Map(analise), statusCode: 202);
@@ -161,7 +161,7 @@ namespace MoveMind.DAO.Service
         public async Task<ServiceResult> CancelarAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
         {
             var analise = await _context.AnalisesImagemRefeicao.FirstOrDefaultAsync(a => a.Id == id && a.UsuarioId == usuarioId, cancellationToken);
-            if (analise is null) return ServiceResult.NotFound("Analise nao encontrada.");
+            if (analise is null) return ServiceResult.NotFound("Analise nao encontrada.", code: ResponseErrorCodes.AnalysisNotFound);
             if (analise.Estado == EstadoAnaliseRefeicao.Confirmada) return ServiceResult.Conflict("Analise confirmada. Exclua a refeicao para remover sua foto.");
             if (analise.Estado is EstadoAnaliseRefeicao.Cancelada or EstadoAnaliseRefeicao.Expirada) return ServiceResult.NoContent();
             analise.Estado = EstadoAnaliseRefeicao.Cancelada; analise.FinalizadaEmUtc = DateTime.UtcNow;

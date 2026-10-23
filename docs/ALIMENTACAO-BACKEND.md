@@ -1,5 +1,9 @@
 # Alimentação: contratos, configuração e operação
 
+Ausências para recuperação agora têm códigos específicos por consulta; 404 de
+rota não comprova ausência de uma refeição/análise. Ver o
+[contrato de erros e diagnóstico](ERROS-E-DIAGNOSTICO.md).
+
 Implementado em 07–08/10/2026: foto privada → identificação Gemini → sugestões TBCA → revisão → confirmação → histórico nutricional. Esse é o fluxo Legado. Em 09/10/2026, o fluxo Novo acrescentou correlação Gemini com a foto e candidatos TBCA em lote, um principal pré-selecionado e estimativa opcional identificada como IAEstimada. Consulte [Alimentação V2 e seeder](ALIMENTACAO-CORRELACAO-V2.md) para configuração e novos campos. Open Food Facts, medidas domésticas e telas mobile ficam para outra etapa.
 
 Em 17–18/10/2026, `Novo` evoluiu para a [V2.1](ALIMENTACAO-CORRELACAO-V2.1.md):

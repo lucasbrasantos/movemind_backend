@@ -73,11 +73,12 @@ namespace MoveMind.API
                 options.InvalidModelStateResponseFactory = context =>
                 {
                     var path = context.HttpContext.Request.Path;
-                    if (!path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/alimentos") && !path.StartsWithSegments("/api/v1/me/registros/refeicoes"))
+                    if (!path.StartsWithSegments("/api/v1"))
                         return respostaPadrao(context);
+                    context.HttpContext.Items[RequestDiagnosticsMiddleware.ErrorCodeItem] = "validation_failed";
                     return new BadRequestObjectResult(new ResponseObject<object>
                     {
-                        IsRequestSuccessful = false, ErrorMessage = "Dados invalidos. Confira os tipos e campos obrigatorios da requisicao."
+                        IsRequestSuccessful = false, Code = "validation_failed", ErrorMessage = "Dados inválidos. Confira os campos obrigatórios e tente novamente."
                     });
                 };
             });
@@ -199,8 +200,9 @@ namespace MoveMind.API
             }
             else app.UseHttpsRedirection();
 
+            app.UseMiddleware<RequestDiagnosticsMiddleware>();
             app.UseMiddleware<ExceptionHandlingMiddleware>();
-            app.UseSerilogRequestLogging();
+            app.UseMiddleware<ApiStatusErrorMiddleware>();
             app.UseDeveloperPlayground();
             app.UseRouting();
             app.UseRateLimiter();

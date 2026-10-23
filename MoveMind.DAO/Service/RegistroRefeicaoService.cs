@@ -57,14 +57,14 @@ namespace MoveMind.DAO.Service
         public async Task<ServiceResult<RegistroRefeicaoResponseDTO>> ObterAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
         {
             var registro = await Leitura(Registros(usuarioId).Where(r => r.Id == id)).FirstOrDefaultAsync(cancellationToken);
-            return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.")
+            return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.", code: ResponseErrorCodes.MealNotFound)
                 : ServiceResult<RegistroRefeicaoResponseDTO>.Ok(Map(registro));
         }
 
         public async Task<ServiceResult<RegistroRefeicaoResponseDTO>> ObterPorRequisicaoAsync(int usuarioId, Guid idRequisicao, CancellationToken cancellationToken = default)
         {
             var registro = await Leitura(Registros(usuarioId).Where(r => r.IdRequisicao == idRequisicao)).FirstOrDefaultAsync(cancellationToken);
-            return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Confirmacao nao encontrada.")
+            return registro is null ? ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Confirmacao nao encontrada.", code: ResponseErrorCodes.MealRequestNotFound)
                 : ServiceResult<RegistroRefeicaoResponseDTO>.Ok(Map(registro));
         }
 
@@ -88,7 +88,7 @@ namespace MoveMind.DAO.Service
             if (erro is not null) return ServiceResult<RefeicaoPreviaResponseDTO>.ValidationError(erro);
             var registro = await Registros(usuarioId).Include(r => r.Itens).ThenInclude(i => i.Nutrientes).ThenInclude(n => n.Nutriente)
                 .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
-            if (registro is null) return ServiceResult<RefeicaoPreviaResponseDTO>.NotFound("Refeicao nao encontrada.");
+            if (registro is null) return ServiceResult<RefeicaoPreviaResponseDTO>.NotFound("Refeicao nao encontrada.", code: ResponseErrorCodes.MealNotFound);
             if (request.Versao == Guid.Empty || request.Versao != registro.Versao)
                 return ServiceResult<RefeicaoPreviaResponseDTO>.Conflict("Refeicao alterada. Consulte a versao atual antes de editar.");
             var (itens, erroItens) = await PrepararItensAsync(request.Itens, registro, usuarioId, request.AnaliseId, cancellationToken);
@@ -162,7 +162,7 @@ namespace MoveMind.DAO.Service
             if (erro is not null) return ServiceResult<RegistroRefeicaoResponseDTO>.ValidationError(erro);
             var registro = await _context.RegistrosRefeicao.Include(r => r.Itens).ThenInclude(i => i.Nutrientes).ThenInclude(n => n.Nutriente)
                 .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == usuarioId && r.ExcluidoEmUtc == null, cancellationToken);
-            if (registro is null) return ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.");
+            if (registro is null) return ServiceResult<RegistroRefeicaoResponseDTO>.NotFound("Refeicao nao encontrada.", code: ResponseErrorCodes.MealNotFound);
             if (request.Versao == Guid.Empty || request.Versao != registro.Versao)
                 return ServiceResult<RegistroRefeicaoResponseDTO>.Conflict("Refeicao alterada. Consulte a versao atual antes de editar.");
             var (novos, erroItens) = await PrepararItensAsync(request.Itens, registro, usuarioId, request.AnaliseId, cancellationToken);
@@ -265,7 +265,7 @@ namespace MoveMind.DAO.Service
         public async Task<ServiceResult> ExcluirAsync(int usuarioId, int id, CancellationToken cancellationToken = default)
         {
             var registro = await _context.RegistrosRefeicao.FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == usuarioId, cancellationToken);
-            if (registro is null) return ServiceResult.NotFound("Refeicao nao encontrada.");
+            if (registro is null) return ServiceResult.NotFound("Refeicao nao encontrada.", code: ResponseErrorCodes.MealNotFound);
             if (registro.ExcluidoEmUtc.HasValue) return ServiceResult.NoContent();
             registro.ExcluidoEmUtc = DateTime.UtcNow;
             registro.Versao = Guid.NewGuid();

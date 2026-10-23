@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MoveMind.Util.Responses;
 using System.Security.Claims;
+using MoveMind.API.Middleware;
 
 namespace MoveMind.API.Extensions
 {
@@ -9,6 +10,7 @@ namespace MoveMind.API.Extensions
         public static IActionResult CreateResponse(this ControllerBase controller, ServiceResult result)
         {
             var status = GetHttpStatusCode(result);
+            if (controller.HttpContext is { } context) context.Items[RequestDiagnosticsMiddleware.ErrorCodeItem] = ErrorCode(result);
             return status == StatusCodes.Status204NoContent ? controller.NoContent()
                 : controller.StatusCode(status, CreateResponseObject(result));
         }
@@ -16,6 +18,7 @@ namespace MoveMind.API.Extensions
         public static IActionResult CreateResponse<T>(this ControllerBase controller, ServiceResult<T> result)
         {
             var status = GetHttpStatusCode(result);
+            if (controller.HttpContext is { } context) context.Items[RequestDiagnosticsMiddleware.ErrorCodeItem] = ErrorCode(result);
             return status == StatusCodes.Status204NoContent ? controller.NoContent()
                 : controller.StatusCode(status, CreateResponseObject(result));
         }
@@ -29,7 +32,7 @@ namespace MoveMind.API.Extensions
                 ErrorMessage = result.Success ? string.Empty : result.Message,
                 ShowSuccessMessage = result.ShowSuccessMessage,
                 Payload = null,
-                Code = result.Code
+                Code = ErrorCode(result)
             };
         }
 
@@ -42,7 +45,7 @@ namespace MoveMind.API.Extensions
                 ErrorMessage = result.Success ? string.Empty : result.Message,
                 ShowSuccessMessage = result.ShowSuccessMessage,
                 Payload = result.Data,
-                Code = result.Code
+                Code = ErrorCode(result)
             };
         }
 
@@ -61,6 +64,9 @@ namespace MoveMind.API.Extensions
         {
             return controller.User.FindFirst(ClaimTypes.Email)?.Value;
         }
+
+        private static string? ErrorCode(ServiceResult result) => result.Code ??
+            (result.Success ? null : ResponseErrorCodes.ForStatus(GetHttpStatusCode(result)));
 
         private static int GetHttpStatusCode(ServiceResult result)
         {

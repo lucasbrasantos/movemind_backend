@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "47bc428c-9379-4c8d-a07a-1a9d8ab40e3d",
     "name": "MoveMind - API V2.3 Onboarding e Metas",
-    "description": "Collection V2.3 atualizada em 08/10/2026 e conferida com todos os controllers V1 atuais: autenticação, perfil, prioridades, metas, água, sono, catálogo TBCA e refeições com análise Gemini/foto privada Supabase.\n\nConfigure baseUrl (http://localhost:5013 ou https://localhost:7077), email e password; execute Auth → Login. Login/Register salvam token e IDs automaticamente. Chaves Gemini/Supabase ficam no backend.\n\nAlimentação: Catálogo → upload multipart (selecione Imagem como File) → consultar análise até AguardandoConfirmacao → revisar alimentoId/porcaoGramas → prévia → confirmar → histórico/edição. Uma foto só é analisada após o upload; POST retorna 202. Casos manuais, reprocessamento, validações e exclusão ficam em pastas separadas.\n\nUUIDs de idempotência são gerados apenas quando vazios. Preserve-os ao reenviar o mesmo conteúdo. Para uma nova operação, limpe a variável da requisição e os IDs antigos. GETs por requisição recuperam respostas perdidas. Não há polling/retry automático nem confirmação automática das sugestões.\n\nDatas auxiliares usam Brasília, sem Z. IDs e versões vêm das respostas; exemplos salvos são ilustrativos e não representam registros fixos no banco. Uso interativo: aguarde a análise antes de confirmar; a collection inteira não é um cenário único de Runner. Guia local: README.md nesta pasta. Scripts usam pm.execution.skipRequest para evitar envios com dependências ausentes: https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-execution/\n\nCatálogo completo importado no movemind_temp1: 5.869 alimentos. Inicie novo upload/UUID para gerar sugestões com essa base; GETs não atualizam resultados antigos. Busca atual usa nomes curtos; conferir descricao pelo detalhe do alimento antes de escolher variantes.",
+    "description": "Collection V2.3 atualizada em 08/10/2026 e conferida com todos os controllers V1 atuais: autenticação, perfil, prioridades, metas, água, sono, catálogo TBCA e refeições com análise Gemini/foto privada Supabase.\n\nConfigure baseUrl (http://localhost:5013 ou https://localhost:7077), email e password; execute Auth → Login. Login/Register salvam token e IDs automaticamente. Chaves Gemini/Supabase ficam no backend.\n\nAlimentação: Catálogo → upload multipart (selecione Imagem como File) → consultar análise até AguardandoConfirmacao → revisar alimentoId/porcaoGramas → prévia → confirmar → histórico/edição. Uma foto só é analisada após o upload; POST retorna 202. Casos manuais, reprocessamento, validações e exclusão ficam em pastas separadas.\n\nUUIDs de idempotência são gerados apenas quando vazios. Preserve-os ao reenviar o mesmo conteúdo. Para uma nova operação, limpe a variável da requisição e os IDs antigos. GETs por requisição recuperam respostas perdidas. Não há polling/retry automático nem confirmação automática das sugestões.\n\nDatas auxiliares usam Brasília, sem Z. IDs e versões vêm das respostas; exemplos salvos são ilustrativos e não representam registros fixos no banco. Uso interativo: aguarde a análise antes de confirmar; a collection inteira não é um cenário único de Runner. Guia local: README.md nesta pasta. Scripts usam pm.execution.skipRequest para evitar envios com dependências ausentes: https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-execution/\n\nCatálogo completo importado no movemind_temp1: 5.869 alimentos. Inicie novo upload/UUID para gerar sugestões com essa base; GETs não atualizam resultados antigos. Busca atual usa nomes curtos; conferir descricao pelo detalhe do alimento antes de escolher variantes.\n\nEtapa 1 (22/10/2026): X-Request-ID por chamada, envelope consistente e codigos especificos de ausencia alimentar. Cadastro retorna desafio pendente, sem token. Diagnostico - exemplos de erros contem GETs ilustrativos. Guia: docs/ERROS-E-DIAGNOSTICO.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "30032511"
   },
@@ -4591,7 +4591,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Aguarde até 2026-10-08T15:01:30Z antes de reprocessar.\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_LIMITE\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.6-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_LIMITE\",\n      \"mensagem\": \"O Gemini limitou temporariamente as requisições deste projeto/modelo.\",\n      \"acaoRecomendada\": \"Aguarde o prazo indicado e solicite uma nova tentativa. Confira RPM e TPM no Google AI Studio.\",\n      \"statusHttpProvedor\": 429,\n      \"codigoProvedor\": \"too_many_requests\",\n      \"modelo\": \"gemini-3.6-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": \"2026-10-08T15:01:30Z\"\n    }\n  }\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Aguarde até 2026-10-08T15:01:30Z antes de reprocessar.\",\n  \"showSuccessMessage\": false,\n  \"payload\": {\n    \"id\": 1,\n    \"idRequisicao\": \"7e61e9ed-0a17-4fe6-bd67-596991ea8c76\",\n    \"estado\": 6,\n    \"estadoNome\": \"Falhou\",\n    \"criadaEmUtc\": \"2026-10-08T15:00:00Z\",\n    \"iniciadaEmUtc\": null,\n    \"finalizadaEmUtc\": \"2026-10-08T15:01:00Z\",\n    \"expiraEmUtc\": \"2026-10-09T15:00:00Z\",\n    \"registroRefeicaoId\": null,\n    \"codigoFalha\": \"GEMINI_LIMITE\",\n    \"podeReprocessar\": false,\n    \"alimentos\": [],\n    \"avisos\": [],\n    \"modeloIA\": \"gemini-3.6-flash\",\n    \"falha\": {\n      \"codigo\": \"GEMINI_LIMITE\",\n      \"mensagem\": \"O Gemini limitou temporariamente as requisições deste projeto/modelo.\",\n      \"acaoRecomendada\": \"Aguarde o prazo indicado e solicite uma nova tentativa. Confira RPM e TPM no Google AI Studio.\",\n      \"statusHttpProvedor\": 429,\n      \"codigoProvedor\": \"too_many_requests\",\n      \"modelo\": \"gemini-3.6-flash\",\n      \"recuperavel\": true,\n      \"tentarNovamenteEmUtc\": \"2026-10-08T15:01:30Z\"\n    }\n  },\n  \"code\": \"rate_limited\"\n}"
                 }
               ]
             },
@@ -4706,7 +4706,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"IdRequisicao ja usado com conteudo diferente.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"IdRequisicao ja usado com conteudo diferente.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"conflict\"\n}"
                 }
               ]
             },
@@ -4810,7 +4810,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Gramas devem ser maiores que zero, ate 100000, com ate tres casas decimais.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Gramas devem ser maiores que zero, ate 100000, com ate tres casas decimais.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"validation_failed\"\n}"
                 }
               ]
             },
@@ -4927,7 +4927,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Nutrientes manuais somente em itens sem AlimentoId.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Nutrientes manuais somente em itens sem AlimentoId.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"validation_failed\"\n}"
                 }
               ]
             }
@@ -5047,7 +5047,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Analise confirmada. Exclua a refeicao para remover sua foto.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Analise confirmada. Exclua a refeicao para remover sua foto.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"conflict\"\n}"
                 }
               ]
             },
@@ -5220,7 +5220,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Refeicao nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null\n}"
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Refeicao nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"resource_not_found\"\n}"
                 }
               ]
             }
@@ -5535,6 +5535,217 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Diagnostico - exemplos de erros",
+      "description": "Exemplos ilustrativos. GETs nao criam registros. Publicar API antes do mobile; 404 sem codigo especifico nao libera reenvio. X-Request-ID e independente da idempotencia.",
+      "item": [
+        {
+          "name": "Rota inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/servico-inexistente"
+          },
+          "response": [
+            {
+              "name": "404 - endpoint_not_found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/servico-inexistente"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "67d51206-880a-434e-b9ed-13590b5b7026"
+                }
+              ],
+              "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Este serviço não está disponível.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"endpoint_not_found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Refeicao nao localizada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/2147483647"
+          },
+          "response": [
+            {
+              "name": "404 - meal_not_found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/2147483647"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "67d51206-880a-434e-b9ed-13590b5b7026"
+                }
+              ],
+              "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Refeicao nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"meal_not_found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Confirmacao por requisicao nao localizada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/requisicoes/ffffffff-ffff-4fff-8fff-ffffffffffff"
+          },
+          "response": [
+            {
+              "name": "404 - meal_request_not_found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/requisicoes/ffffffff-ffff-4fff-8fff-ffffffffffff"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "67d51206-880a-434e-b9ed-13590b5b7026"
+                }
+              ],
+              "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Confirmacao nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"meal_request_not_found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Analise nao localizada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/2147483647"
+          },
+          "response": [
+            {
+              "name": "404 - meal_analysis_not_found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/2147483647"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "67d51206-880a-434e-b9ed-13590b5b7026"
+                }
+              ],
+              "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Analise nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"meal_analysis_not_found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Analise por requisicao nao localizada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/requisicoes/ffffffff-ffff-4fff-8fff-ffffffffffff"
+          },
+          "response": [
+            {
+              "name": "404 - meal_analysis_request_not_found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/registros/refeicoes/analises/requisicoes/ffffffff-ffff-4fff-8fff-ffffffffffff"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "67d51206-880a-434e-b9ed-13590b5b7026"
+                }
+              ],
+              "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"errorMessage\": \"Requisicao de analise nao encontrada.\",\n  \"showSuccessMessage\": false,\n  \"payload\": null,\n  \"code\": \"meal_analysis_request_not_found\"\n}"
+            }
+          ]
+        }
+      ]
     }
   ],
   "auth": {
@@ -5572,6 +5783,22 @@
           "};",
           "Object.entries(defaults).forEach(([key, value]) => {",
           "    if (!pm.variables.get(key)) pm.variables.set(key, value);",
+          "});",
+          "",
+          "// One correlation ID for each HTTP call; never reuse an operation UUID.",
+          "const requestId = pm.variables.replaceIn('{{$guid}}');",
+          "pm.variables.set('requestId', requestId);",
+          "pm.request.headers.upsert({ key: 'X-Request-ID', value: requestId });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('API devolve um X-Request-ID valido', function () {",
+          "  pm.expect(pm.response.headers.get('X-Request-ID')).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
           "});"
         ]
       }
