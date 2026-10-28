@@ -189,6 +189,8 @@ namespace MoveMind.DAO.Models.API
 
     public class RefeicaoResumoDiarioResponseDTO
     {
+        public MetaAlimentacaoResponseDTO? MetasAlimentares { get; set; }
+        public ProgressoAlimentarDTO? ProgressoAlimentar { get; set; }
         public DateOnly Data { get; set; }
         public int QuantidadeRegistros { get; set; }
         public TotalNutriente[] Totais { get; set; } = [];

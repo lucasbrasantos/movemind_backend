@@ -248,8 +248,11 @@ namespace MoveMind.DAO.Service
                     }).ToList()
                 }).ToArrayAsync(cancellationToken);
             var totais = CalculoNutricional.Totalizar(registros.SelectMany(r => r.Itens).Select(NutrientesConsumidos));
+            var metas = (await MetaAlimentacaoService.ConsultarAsync(_context, usuarioId, dia, cancellationToken)).Aplicavel;
+            var estimativas = registros.SelectMany(r => r.Itens).Any(i => i.FonteDados == "IAEstimada");
             return ServiceResult<RefeicaoResumoDiarioResponseDTO>.Ok(new RefeicaoResumoDiarioResponseDTO
             {
+                MetasAlimentares = metas, ProgressoAlimentar = MetaAlimentacaoService.Progresso(metas, totais, estimativas),
                 Data = dia, QuantidadeRegistros = registros.Length, Totais = totais, TotaisCompletos = Completos(totais), PossuiEstimativas = registros.SelectMany(r => r.Itens).Any(i => i.FonteDados == "IAEstimada")
             });
         }

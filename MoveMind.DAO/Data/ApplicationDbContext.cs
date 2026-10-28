@@ -72,6 +72,7 @@ namespace MoveMind.DAO.Data
             ConfigureIdentity(modelBuilder);
             ConfigureAuth(modelBuilder);
             ConfigureSaude(modelBuilder);
+            ConfigureMetasAlimentacao(modelBuilder);
             ConfigureRegistros(modelBuilder);
             ConfigureNutricao(modelBuilder);
             ConfigureSistema(modelBuilder);

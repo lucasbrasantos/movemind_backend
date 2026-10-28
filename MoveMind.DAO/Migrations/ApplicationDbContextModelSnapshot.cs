@@ -1490,6 +1490,20 @@ namespace MoveMind.DAO.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("ConfiguracaoMetaAlimentacao", (string)null);
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InsightGerado", b =>
                 {
                     b.Property<int>("Id")
@@ -1728,6 +1742,58 @@ namespace MoveMind.DAO.Migrations
                     b.HasIndex("UsuarioId", "Nome");
 
                     b.ToTable("Medicamento", (string)null);
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaAlimentacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CaloriasKcal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("CarboidratosDisponiveisG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("Fim")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("GordurasG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ProteinasG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Inicio")
+                        .IsUnique();
+
+                    b.ToTable("MetaAlimentacao", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MetaAlimentacao_CaloriasKcal", "[CaloriasKcal] IS NULL OR [CaloriasKcal] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_CarboidratosDisponiveisG", "[CarboidratosDisponiveisG] IS NULL OR [CarboidratosDisponiveisG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_GordurasG", "[GordurasG] IS NULL OR [GordurasG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_ProteinasG", "[ProteinasG] IS NULL OR [ProteinasG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_Vigencia", "[Fim] IS NULL OR [Fim] >= [Inicio]");
+                        });
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaHabito", b =>
@@ -2291,6 +2357,17 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithOne()
+                        .HasForeignKey("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InsightGerado", b =>
                 {
                     b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
@@ -2332,6 +2409,17 @@ namespace MoveMind.DAO.Migrations
                         .IsRequired();
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaAlimentacao", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", "Configuracao")
+                        .WithMany("Periodos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Configuracao");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaHabito", b =>
@@ -2485,6 +2573,11 @@ namespace MoveMind.DAO.Migrations
             modelBuilder.Entity("MoveMind.DAO.Entities.Registros.RegistroRefeicaoItem", b =>
                 {
                     b.Navigation("Nutrientes");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.Navigation("Periodos");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
