@@ -1985,7 +1985,7 @@ namespace MoveMind.DAO.Migrations
 
                     b.ToTable("PrioridadeHabito", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2)");
+                            t.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2,3)");
                         });
                 });
 

@@ -142,7 +142,7 @@ namespace MoveMind.DAO.Data
             {
                 entity.ToTable("PrioridadeHabito");
                 entity.HasIndex(e => new { e.UsuarioId, e.TipoHabito }).IsUnique();
-                entity.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2)");
+                entity.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2,3)");
                 entity.HasOne(e => e.Usuario).WithMany(e => e.PrioridadesHabito)
                     .HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             });

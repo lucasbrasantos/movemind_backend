@@ -36,10 +36,11 @@ namespace MoveMind.DAO.Service
                 {
                     "agua" => TipoHabito.Agua,
                     "sono" => TipoHabito.Sono,
+                    "alimentacao" => TipoHabito.Alimentacao,
                     _ => (TipoHabito?)null
                 };
                 if (tipo is null)
-                    return ServiceResult<PrioridadesResponseDTO>.ValidationError("Prioridade invalida. Use agua ou sono.");
+                    return ServiceResult<PrioridadesResponseDTO>.ValidationError("Prioridade invalida. Use agua, sono ou alimentacao.");
                 if (!tipos.Contains(tipo.Value)) tipos.Add(tipo.Value);
             }
 
@@ -59,7 +60,13 @@ namespace MoveMind.DAO.Service
 
         private static PrioridadesResponseDTO Map(IEnumerable<TipoHabito> tipos) => new()
         {
-            Tipos = tipos.OrderBy(x => x).Select(x => x == TipoHabito.Agua ? "agua" : "sono").ToList()
+            Tipos = tipos.OrderBy(x => x).Select(x => x switch
+            {
+                TipoHabito.Agua => "agua",
+                TipoHabito.Sono => "sono",
+                TipoHabito.Alimentacao => "alimentacao",
+                _ => throw new InvalidOperationException("Prioridade persistida desconhecida.")
+            }).ToList()
         };
     }
 }

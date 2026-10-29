@@ -166,6 +166,7 @@ namespace MoveMind.API
             builder.Services.AddScoped<IPerfilSaudeService, PerfilSaudeService>();
             builder.Services.AddScoped<IMetaHabitoService, MetaHabitoService>();
             builder.Services.AddScoped<IMetaAlimentacaoService, MetaAlimentacaoService>();
+            builder.Services.AddScoped<ISugestaoMetaAlimentacaoService, SugestaoMetaAlimentacaoService>();
             builder.Services.AddScoped<IPrioridadesService, PrioridadesService>();
             builder.Services.AddScoped<IRegistroAguaService, RegistroAguaService>();
             builder.Services.AddScoped<IRegistroSonoService, RegistroSonoService>();

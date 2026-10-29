@@ -13,6 +13,15 @@ namespace MoveMind.API.Areas.API.V1.Me;
 [Route("api/v1/me/metas/alimentacao")]
 public class MetasAlimentacaoController(IMetaAlimentacaoService service) : ControllerBase
 {
+    [HttpPost("sugestao")]
+    public async Task<IActionResult> Sugerir([FromBody] SugestaoMetaAlimentacaoRequestDTO request,
+        [FromServices] ISugestaoMetaAlimentacaoService sugestoes, CancellationToken cancellationToken)
+    {
+        var id = this.GetUsuarioId();
+        return this.CreateResponse(id.HasValue ? await sugestoes.SugerirAsync(id.Value, request, cancellationToken)
+            : ServiceResult<SugestaoMetaAlimentacaoResponseDTO>.Unauthorized("Sessão inválida."));
+    }
+
     [HttpGet]
     public async Task<IActionResult> Obter([FromQuery] DateOnly? data, CancellationToken cancellationToken)
     {
