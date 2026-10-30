@@ -1,12 +1,19 @@
 # Testar a API MoveMind no Postman
 
+Home V2 (23/10/2026): **Metas → Alimentação** acrescenta consulta, snapshot completo
+e remoção dos quatro alvos. Execute GET antes do PUT para capturar
+`alimentacaoMetasVersao`; ajuste valores/data manualmente e não repita PUT após
+falha de comunicação. `null` remove, campo omitido é validação e versão antiga
+retorna 409. A coleção atual contém **73 requisições e 49 exemplos salvos**.
+Exemplos e regras em [METAS-ALIMENTARES.md](../docs/METAS-ALIMENTARES.md).
+
 Etapa 1: a coleção gera `X-Request-ID` por chamada e confere seu retorno. A pasta
 **Diagnostico - exemplos de erros** acrescenta cinco GETs e exemplos 404 de rota,
-refeição, confirmação e análises. São 70 requisições e 46 exemplos salvos; os IDs
+refeição, confirmação e análises. Antes da Home V2 eram 70 requisições e 46 exemplos; os IDs
 dos exemplos são ilustrativos. Códigos e implantação em
 [ERROS-E-DIAGNOSTICO.md](../docs/ERROS-E-DIAGNOSTICO.md). Publicar a API primeiro.
 
-Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 22/10/2026 com cadastro pendente, códigos, Google e diagnóstico HTTP, preservando a prévia de edição histórica, fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **70 requisições e 46 exemplos salvos**, incluindo variações do mesmo endpoint. A prévia de edição continua documentada no Swagger.
+Collection atualizada: **`MoveMind - API V2.3 Onboarding.postman_collection.json`**. O arquivo existente e seu `_postman_id` foram preservados. Atualizada em 23/10/2026 com metas alimentares, cadastro pendente, códigos, Google e diagnóstico HTTP, preservando a prévia de edição histórica, fluxo V2, alternativas e exemplos de IAEstimada. A collection contém **73 requisições e 49 exemplos salvos**, incluindo variações do mesmo endpoint. A prévia de edição continua documentada no Swagger.
 
 ## Preparar
 
@@ -158,3 +165,10 @@ Na pasta **Alimentação → Histórico e edição**, execute **04b - Prévia de
 com base histórica (sem gravar)** antes do PUT. Usa `refeicaoId`, a `versao` e
 os IDs dos itens atuais. Altere os gramas no corpo para conferir o cálculo sem
 gravar. Não atualiza as variáveis da refeição; uma versão antiga retorna 409.
+
+## Metas guiadas e prioridade alimentar
+
+Metas → Alimentacao → 04 calcula uma prévia de manutenção para um adulto de
+25 anos/70 kg/175 cm, sem gravar ou atualizar variáveis de metas. A aceitação
+continua explícita no aplicativo. Prioridades aceita os três domínios.
+Contrato, fontes e implantação: [Metas alimentares](../docs/METAS-ALIMENTARES.md).

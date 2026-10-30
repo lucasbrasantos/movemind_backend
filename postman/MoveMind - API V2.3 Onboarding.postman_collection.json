@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "47bc428c-9379-4c8d-a07a-1a9d8ab40e3d",
     "name": "MoveMind - API V2.3 Onboarding e Metas",
-    "description": "Collection V2.3 atualizada em 08/10/2026 e conferida com todos os controllers V1 atuais: autenticação, perfil, prioridades, metas, água, sono, catálogo TBCA e refeições com análise Gemini/foto privada Supabase.\n\nConfigure baseUrl (http://localhost:5013 ou https://localhost:7077), email e password; execute Auth → Login. Login/Register salvam token e IDs automaticamente. Chaves Gemini/Supabase ficam no backend.\n\nAlimentação: Catálogo → upload multipart (selecione Imagem como File) → consultar análise até AguardandoConfirmacao → revisar alimentoId/porcaoGramas → prévia → confirmar → histórico/edição. Uma foto só é analisada após o upload; POST retorna 202. Casos manuais, reprocessamento, validações e exclusão ficam em pastas separadas.\n\nUUIDs de idempotência são gerados apenas quando vazios. Preserve-os ao reenviar o mesmo conteúdo. Para uma nova operação, limpe a variável da requisição e os IDs antigos. GETs por requisição recuperam respostas perdidas. Não há polling/retry automático nem confirmação automática das sugestões.\n\nDatas auxiliares usam Brasília, sem Z. IDs e versões vêm das respostas; exemplos salvos são ilustrativos e não representam registros fixos no banco. Uso interativo: aguarde a análise antes de confirmar; a collection inteira não é um cenário único de Runner. Guia local: README.md nesta pasta. Scripts usam pm.execution.skipRequest para evitar envios com dependências ausentes: https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-execution/\n\nCatálogo completo importado no movemind_temp1: 5.869 alimentos. Inicie novo upload/UUID para gerar sugestões com essa base; GETs não atualizam resultados antigos. Busca atual usa nomes curtos; conferir descricao pelo detalhe do alimento antes de escolher variantes.\n\nEtapa 1 (22/10/2026): X-Request-ID por chamada, envelope consistente e codigos especificos de ausencia alimentar. Cadastro retorna desafio pendente, sem token. Diagnostico - exemplos de erros contem GETs ilustrativos. Guia: docs/ERROS-E-DIAGNOSTICO.md.",
+    "description": "Collection V2.3 atualizada em 08/10/2026 e conferida com todos os controllers V1 atuais: autenticação, perfil, prioridades, metas, água, sono, catálogo TBCA e refeições com análise Gemini/foto privada Supabase.\n\nConfigure baseUrl (http://localhost:5013 ou https://localhost:7077), email e password; execute Auth → Login. Login/Register salvam token e IDs automaticamente. Chaves Gemini/Supabase ficam no backend.\n\nAlimentação: Catálogo → upload multipart (selecione Imagem como File) → consultar análise até AguardandoConfirmacao → revisar alimentoId/porcaoGramas → prévia → confirmar → histórico/edição. Uma foto só é analisada após o upload; POST retorna 202. Casos manuais, reprocessamento, validações e exclusão ficam em pastas separadas.\n\nUUIDs de idempotência são gerados apenas quando vazios. Preserve-os ao reenviar o mesmo conteúdo. Para uma nova operação, limpe a variável da requisição e os IDs antigos. GETs por requisição recuperam respostas perdidas. Não há polling/retry automático nem confirmação automática das sugestões.\n\nDatas auxiliares usam Brasília, sem Z. IDs e versões vêm das respostas; exemplos salvos são ilustrativos e não representam registros fixos no banco. Uso interativo: aguarde a análise antes de confirmar; a collection inteira não é um cenário único de Runner. Guia local: README.md nesta pasta. Scripts usam pm.execution.skipRequest para evitar envios com dependências ausentes: https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-execution/\n\nCatálogo completo importado no movemind_temp1: 5.869 alimentos. Inicie novo upload/UUID para gerar sugestões com essa base; GETs não atualizam resultados antigos. Busca atual usa nomes curtos; conferir descricao pelo detalhe do alimento antes de escolher variantes.\n\nEtapa 1 (22/10/2026): X-Request-ID por chamada, envelope consistente e codigos especificos de ausencia alimentar. Cadastro retorna desafio pendente, sem token. Diagnostico - exemplos de erros contem GETs ilustrativos. Guia: docs/ERROS-E-DIAGNOSTICO.md.\n\nHome V2 (23/10/2026): Metas > Alimentacao adiciona GET/PUT com versao, campos anulaveis obrigatorios e vigencia. Resumo diario alimentar acrescenta metasAlimentares e progressoAlimentar. Guia docs/METAS-ALIMENTARES.md.\n\nMetas guiadas (26/10/2026): prioridade alimentacao e POST /me/metas/alimentacao/sugestao com previa de manutencao sem gravacao. Usar os valores no PUT exige confirmacao explicita; entradas auxiliares nao pertencem ao cadastro.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "30032511"
   },
@@ -739,7 +739,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipos\": [\"agua\", \"sono\"]\n}",
+              "raw": "{\n  \"tipos\": [\n    \"agua\",\n    \"sono\",\n    \"alimentacao\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1004,6 +1004,284 @@
                 }
               },
               "response": []
+            }
+          ]
+        },
+        {
+          "name": "Alimentacao",
+          "description": "Metas diarias e manuais, cada alvo opcional. GET captura versao do agregado; PUT exige snapshot completo. Nunca repetir automaticamente apos falha de comunicacao. Guia: docs/METAS-ALIMENTARES.md.",
+          "item": [
+            {
+              "name": "01 - Consultar metas alimentares",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/me/metas/alimentacao?data={{dataConsulta}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "metas",
+                    "alimentacao"
+                  ],
+                  "query": [
+                    {
+                      "key": "data",
+                      "value": "{{dataConsulta}}",
+                      "description": "Vazio usa hoje civil de Brasilia."
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const payload = pm.response.json().payload;",
+                      "  if (payload && Number.isSafeInteger(payload.versao)) pm.collectionVariables.set(\"alimentacaoMetasVersao\", payload.versao);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Inicial sem metas",
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"payload\": {\n    \"dataReferencia\": \"2026-10-23\",\n    \"versao\": 0,\n    \"aplicavel\": null,\n    \"vigente\": null,\n    \"agendada\": null\n  },\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"code\": null\n}"
+                }
+              ]
+            },
+            {
+              "name": "02 - Salvar snapshot alimentar",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"dataInicio\": \"{{dataInicioMeta}}\",\n  \"versao\": {{alimentacaoMetasVersao}},\n  \"caloriasKcal\": 2000,\n  \"proteinasG\": 120,\n  \"carboidratosDisponiveisG\": null,\n  \"gordurasG\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/me/metas/alimentacao",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "metas",
+                    "alimentacao"
+                  ]
+                },
+                "description": "Snapshot completo: todos os campos obrigatorios. Valores ilustrativos, nao sao recomendacao. Iniciar hoje preserva agendamento; data futura substitui agendamento. Consultar antes de salvar; 409 exige nova leitura e revisao, sem retry automatico."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.collectionVariables.get(\"alimentacaoMetasVersao\") === \"\" || pm.collectionVariables.get(\"alimentacaoMetasVersao\") === undefined) {",
+                      "  console.warn(\"Consulte as metas alimentares antes de gravar para obter a versao.\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const payload = pm.response.json().payload;",
+                      "  if (payload && Number.isSafeInteger(payload.versao)) pm.collectionVariables.set(\"alimentacaoMetasVersao\", payload.versao);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Conflito de configuracao",
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"payload\": null,\n  \"code\": \"nutrition_goals_conflict\",\n  \"errorMessage\": \"As metas alimentares foram alteradas. Atualize os dados antes de salvar novamente.\",\n  \"showSuccessMessage\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "03 - Remover metas a partir da vigencia",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"dataInicio\": \"{{dataInicioMeta}}\",\n  \"versao\": {{alimentacaoMetasVersao}},\n  \"caloriasKcal\": null,\n  \"proteinasG\": null,\n  \"carboidratosDisponiveisG\": null,\n  \"gordurasG\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/me/metas/alimentacao",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "metas",
+                    "alimentacao"
+                  ]
+                },
+                "description": "Snapshot completo: todos os campos obrigatorios. Valores ilustrativos, nao sao recomendacao. Iniciar hoje preserva agendamento; data futura substitui agendamento. Consultar antes de salvar; 409 exige nova leitura e revisao, sem retry automatico."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.collectionVariables.get(\"alimentacaoMetasVersao\") === \"\" || pm.collectionVariables.get(\"alimentacaoMetasVersao\") === undefined) {",
+                      "  console.warn(\"Consulte as metas alimentares antes de gravar para obter a versao.\");",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                      "  const payload = pm.response.json().payload;",
+                      "  if (payload && Number.isSafeInteger(payload.versao)) pm.collectionVariables.set(\"alimentacaoMetasVersao\", payload.versao);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Conflito de configuracao",
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"isRequestSuccessful\": false,\n  \"message\": \"\",\n  \"payload\": null,\n  \"code\": \"nutrition_goals_conflict\",\n  \"errorMessage\": \"As metas alimentares foram alteradas. Atualize os dados antes de salvar novamente.\",\n  \"showSuccessMessage\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "04 - Estimar metas sem gravar",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idadeAnos\": 25,\n  \"pesoKg\": 70,\n  \"alturaCm\": 175,\n  \"parametroSexo\": \"masculino\",\n  \"nivelAtividade\": \"pouco_ativa\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/me/metas/alimentacao/sugestao",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "metas",
+                    "alimentacao",
+                    "sugestao"
+                  ]
+                },
+                "description": "Previa de manutencao Henry 2005, somente adultos. Nao salva metas, versao ou dados pessoais e nao preenche o PUT automaticamente."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Previa sem gravacao\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const p = pm.response.json().payload;",
+                      "  pm.expect(p.metodo).to.eql(\"henry_2005_peso_altura_v1\");",
+                      "  pm.expect(p.finalidade).to.eql(\"manutencao\");",
+                      "  pm.expect(p.caloriasKcal).to.eql(2350);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Adulto - previa de manutencao",
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"isRequestSuccessful\": true,\n  \"message\": \"\",\n  \"payload\": {\n    \"metodo\": \"henry_2005_peso_altura_v1\",\n    \"finalidade\": \"manutencao\",\n    \"caloriasKcal\": 2350,\n    \"proteinasG\": 118,\n    \"carboidratosDisponiveisG\": 294,\n    \"gordurasG\": 78\n  },\n  \"errorMessage\": \"\",\n  \"showSuccessMessage\": false,\n  \"code\": null\n}"
+                }
+              ]
             }
           ]
         }
@@ -6042,6 +6320,11 @@
       "key": "authNomeGoogle",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "alimentacaoMetasVersao",
+      "value": "",
+      "description": "Obtida por GET/PUT de metas alimentares; conflito409 exige revisar apos nova leitura."
     }
   ]
 }

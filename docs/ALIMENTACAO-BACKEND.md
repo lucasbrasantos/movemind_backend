@@ -1,5 +1,9 @@
 # Alimentação: contratos, configuração e operação
 
+Home V2 (23/10/2026): o resumo diário acrescenta metas/progresso opcionais para
+o dia consultado. Metas manuais diárias, vigência, concorrência e implantação em
+[METAS-ALIMENTARES.md](METAS-ALIMENTARES.md); contratos antigos preservados.
+
 Ausências para recuperação agora têm códigos específicos por consulta; 404 de
 rota não comprova ausência de uma refeição/análise. Ver o
 [contrato de erros e diagnóstico](ERROS-E-DIAGNOSTICO.md).
