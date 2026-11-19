@@ -148,6 +148,14 @@ Corpo bruto, chave, imagem e mensagens privadas do provedor não entram em logs
 ou respostas. O playground mostra o diagnóstico na aba Formatado e consulta a
 espera por GET a cada 15 s, sem chamar o Gemini novamente.
 
+Na validação da saída da correlação V2, o código público `GEMINI_JSON_INVALIDO`
+continua compatível com o app. Novos resultados também podem trazer
+`etapa: "Correlacao"` e `motivoValidacao` em `falha` e `falhasEtapas`. Esses
+valores fixos distinguem JSON ou estrutura inválida, lote incompleto, IDs
+divergentes, candidato incompatível e evidências ausentes ou contraditórias.
+O corpo da resposta continua fora do armazenamento. Diagnósticos anteriores à
+mudança não têm como recuperar esse motivo.
+
 ## É possível consultar cotas por API?
 
 Sim, pela infraestrutura de monitoramento do Google Cloud. A chave de geração

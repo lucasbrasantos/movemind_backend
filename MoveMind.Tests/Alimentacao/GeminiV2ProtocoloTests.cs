@@ -51,6 +51,26 @@ public class GeminiV2ProtocoloTests
         var session = await service.IdentificarAsync2(AlimentacaoTests.Png, "image/png"); itemId = session.Alimentos[0].ItemId;
         var ex = await Assert.ThrowsAsync<IntegracaoAlimentacaoException>(() => service.CorrelacionarAsync2(session, new() { [itemId] = [] }));
         Assert.Equal("GEMINI_JSON_INVALIDO", ex.Codigo); Assert.Equal(2, handler.Chamadas);
+        Assert.Equal("Correlacao", ex.Detalhes!.Etapa);
+        Assert.Equal("EVIDENCIAS_AUSENTES", ex.Detalhes.MotivoValidacao);
+    }
+
+    [Fact]
+    public async Task CorrelacaoDistingueJsonMalformadoDeRegraDeValidacao()
+    {
+        using var handler = new Handler((_, call) => call == 1 ? Funcao() : Json(new
+        {
+            status = "completed",
+            steps = new[] { new { type = "model_output", content = new[] { new { type = "text", text = "{\"itens\":" } } } }
+        }));
+        using var http = new HttpClient(handler);
+        var service = new GeminiIdentificacaoImagemRefeicaoService(http, Options.Create(new GeminiOptions { ApiKey = "dummy" }));
+        var session = await service.IdentificarAsync2(AlimentacaoTests.Png, "image/png");
+        var ex = await Assert.ThrowsAsync<IntegracaoAlimentacaoException>(() =>
+            service.CorrelacionarAsync2(session, new() { [session.Alimentos[0].ItemId] = [] }));
+        Assert.Equal("GEMINI_JSON_INVALIDO", ex.Codigo);
+        Assert.Equal("Correlacao", ex.Detalhes!.Etapa);
+        Assert.Equal("JSON_OU_ESTRUTURA_INVALIDA", ex.Detalhes.MotivoValidacao);
     }
 
     [Fact]
@@ -91,6 +111,7 @@ public class GeminiV2ProtocoloTests
         var sessao = await service.IdentificarAsync2(AlimentacaoTests.Png, "image/png"); itemId = sessao.Alimentos[0].ItemId;
         var ex = await Assert.ThrowsAsync<IntegracaoAlimentacaoException>(() => service.CorrelacionarAsync2(sessao, new() { [itemId] = [new() { Id = 10 }] }));
         Assert.Equal("GEMINI_JSON_INVALIDO", ex.Codigo); Assert.Equal(2, handler.Chamadas);
+        Assert.Equal("CANDIDATO_INCOMPATIVEL", ex.Detalhes!.MotivoValidacao);
     }
 
     [Fact]

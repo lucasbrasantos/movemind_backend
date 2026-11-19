@@ -93,6 +93,8 @@ namespace MoveMind.DAO.Models.API
         public string AcaoRecomendada { get; set; } = string.Empty;
         public int? StatusHttpProvedor { get; set; }
         public string? CodigoProvedor { get; set; }
+        public string? Etapa { get; set; }
+        public string? MotivoValidacao { get; set; }
         public string? Modelo { get; set; }
         public bool Recuperavel { get; set; }
         public DateTime? TentarNovamenteEmUtc { get; set; }
