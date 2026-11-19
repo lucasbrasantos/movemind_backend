@@ -12,7 +12,7 @@ namespace MoveMind.DAO.Service
 {
     public class RegistroAguaService : IRegistroAguaService
     {
-        private const decimal MetaPadraoMl = 2000m;
+        internal const decimal MetaPadraoMl = 2000m;
         private static readonly TimeSpan ToleranciaFuturo = TimeSpan.FromMinutes(5);
 
         private readonly ApplicationDbContext _context;

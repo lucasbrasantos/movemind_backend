@@ -159,7 +159,7 @@ public class MetaAlimentacaoService(ApplicationDbContext context) : IMetaAliment
         return result;
     }
 
-    private static MetaAlimentacao? Aplicavel(IEnumerable<MetaAlimentacao> periodos, DateOnly data) =>
+    internal static MetaAlimentacao? Aplicavel(IEnumerable<MetaAlimentacao> periodos, DateOnly data) =>
         periodos.SingleOrDefault(e => e.Inicio <= data && (!e.Fim.HasValue || e.Fim >= data));
 
     private static MetasAlimentacaoResponseDTO Map(ConfiguracaoMetaAlimentacao? configuracao, DateOnly data, DateOnly hoje)
