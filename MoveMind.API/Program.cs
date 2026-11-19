@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MoveMind.API.Extensions;
 using MoveMind.API.Middleware;
 using MoveMind.API.Util;
+using MoveMind.API.Workers;
 using MoveMind.DAO.Data;
 using MoveMind.DAO.Entities.Identity;
 using MoveMind.DAO.IRepository;
@@ -12,10 +15,12 @@ using MoveMind.DAO.IService;
 using MoveMind.DAO.Models.API;
 using MoveMind.DAO.Repository;
 using MoveMind.DAO.Service;
+using MoveMind.Util.Responses;
 using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.MSSqlServer;
 using System.Text;
+using MoveMind.API.Services;
 
 namespace MoveMind.API
 {
@@ -45,12 +50,38 @@ namespace MoveMind.API
             });
 
             builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
+            builder.Services.Configure<SmtpOptions>(config.GetSection("Smtp"));
+            builder.Services.Configure<FirebaseAdminOptions>(config.GetSection("FirebaseAdmin"));
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddSingleton<IVerificadorIdentidadeGoogle, FirebaseGoogleVerifier>();
+            builder.Services.AddScoped<IEmailAutenticacao, SmtpEmailAutenticacao>();
+            builder.Services.AddScoped<SessionTokenValidator>();
+            builder.Services.AddRateLimiter(AuthRateLimiting.Configure);
             builder.Services.Configure<SeedAdminOptions>(config.GetSection("SeedAdmin"));
+            builder.Services.Configure<GeminiOptions>(config.GetSection("Gemini"));
+            builder.Services.Configure<SupabaseOptions>(config.GetSection("Supabase"));
+            builder.Services.Configure<SeedNutricionalOptions>(builder.Configuration.GetSection("SeedNutricional"));
+            builder.Services.Configure<AnaliseRefeicaoOptions>(config.GetSection("AnaliseRefeicao"));
 
             var jwtOptions = config.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
             var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
 
             builder.Services.AddControllers();
+            builder.Services.Configure<ApiBehaviorOptions>(options =>
+            {
+                var respostaPadrao = options.InvalidModelStateResponseFactory;
+                options.InvalidModelStateResponseFactory = context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (!path.StartsWithSegments("/api/v1"))
+                        return respostaPadrao(context);
+                    context.HttpContext.Items[RequestDiagnosticsMiddleware.ErrorCodeItem] = "validation_failed";
+                    return new BadRequestObjectResult(new ResponseObject<object>
+                    {
+                        IsRequestSuccessful = false, Code = "validation_failed", ErrorMessage = "Dados inválidos. Confira os campos obrigatórios e tente novamente."
+                    });
+                };
+            });
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
@@ -91,6 +122,8 @@ namespace MoveMind.API
                     options.Password.RequireUppercase = true;
                     options.Password.RequireNonAlphanumeric = true;
                     options.User.RequireUniqueEmail = true;
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();
@@ -114,6 +147,15 @@ namespace MoveMind.API
                         IssuerSigningKey = signingKey,
                         ClockSkew = TimeSpan.FromMinutes(2)
                     };
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = async context =>
+                        {
+                            var validator = context.HttpContext.RequestServices.GetRequiredService<SessionTokenValidator>();
+                            if (!await validator.ValidarAsync(context.Principal!, context.HttpContext.RequestAborted))
+                                context.Fail("Sessão inválida ou revogada.");
+                        }
+                    };
                 });
 
             builder.Services.AddAuthorization();
@@ -123,14 +165,36 @@ namespace MoveMind.API
             builder.Services.AddScoped<IUsuarioService, UsuarioService>();
             builder.Services.AddScoped<IPerfilSaudeService, PerfilSaudeService>();
             builder.Services.AddScoped<IMetaHabitoService, MetaHabitoService>();
+            builder.Services.AddScoped<IMetaAlimentacaoService, MetaAlimentacaoService>();
+            builder.Services.AddScoped<ISugestaoMetaAlimentacaoService, SugestaoMetaAlimentacaoService>();
             builder.Services.AddScoped<IPrioridadesService, PrioridadesService>();
             builder.Services.AddScoped<IRegistroAguaService, RegistroAguaService>();
             builder.Services.AddScoped<IRegistroSonoService, RegistroSonoService>();
+            builder.Services.AddScoped<IInsightsService, InsightsService>();
+            builder.Services.AddScoped<IAlimentoService, AlimentoService>();
+            builder.Services.AddScoped<NutricaoImportacaoService>();
+            builder.Services.AddScoped<AlimentoIndiceBuscaService>();
+            builder.Services.AddScoped<IRegistroRefeicaoService, RegistroRefeicaoService>();
+            builder.Services.AddScoped<IAnaliseRefeicaoService, AnaliseRefeicaoService>();
+            builder.Services.AddHttpClient<IImagemRefeicaoStorage, SupabaseImagemRefeicaoStorage>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+            builder.Services.AddHttpClient<IIdentificacaoImagemRefeicaoService, GeminiIdentificacaoImagemRefeicaoService>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+            builder.Services.AddHostedService<AnaliseRefeicaoWorker>();
 
             var app = builder.Build();
 
             await ApplyMigrationsAsync(app.Services);
             await IdentitySeeder.SeedAsync(app.Services);
+            await NutricaoSeeder.SeedAsync(app.Services);
+            try
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<AlimentoIndiceBuscaService>().InicializarAsync();
+            }
+            catch (Exception ex)
+            {
+                // Busca devolve indisponibilidade ate retomar o indice; registro manual continua acessivel.
+                Log.Error("Indice nutricional nao concluido. Proximo startup retoma os lotes. Tipo {TipoFalha}", ex.GetType().Name);
+            }
 
             if (app.Environment.IsDevelopment())
             {
@@ -139,8 +203,12 @@ namespace MoveMind.API
             }
             else app.UseHttpsRedirection();
 
+            app.UseMiddleware<RequestDiagnosticsMiddleware>();
             app.UseMiddleware<ExceptionHandlingMiddleware>();
-            app.UseSerilogRequestLogging();
+            app.UseMiddleware<ApiStatusErrorMiddleware>();
+            app.UseDeveloperPlayground();
+            app.UseRouting();
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();

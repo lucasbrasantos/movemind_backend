@@ -46,6 +46,17 @@ namespace MoveMind.API.Areas.API.V1.Me
             return this.CreateResponse(response);
         }
 
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Atualizar([FromRoute] int id, [FromBody] RegistroAguaRequestDTO request, CancellationToken cancellationToken)
+        {
+            var usuarioId = this.GetUsuarioId();
+            if (!usuarioId.HasValue)
+                return this.CreateResponse(ServiceResult<RegistroAguaResponseDTO>.Unauthorized("Sessao invalida."));
+
+            var response = await _registroAguaService.AtualizarAsync(usuarioId.Value, id, request, cancellationToken);
+            return this.CreateResponse(response);
+        }
+
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Excluir([FromRoute] int id, CancellationToken cancellationToken)
         {

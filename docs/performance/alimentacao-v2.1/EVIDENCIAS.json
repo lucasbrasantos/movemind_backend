@@ -1,0 +1,14 @@
+{
+  "artifact": "movemind-alimentacao-v2.1-benchmark-evidencias-2026-10-20.zip",
+  "sha256": "d8c688d6d75635ac309d338ffe781e7cb6e2b7b0944ce7dbd05e15881b13c956",
+  "zip_bytes": 3882619,
+  "archived_original_files": 2040,
+  "uncompressed_original_bytes": 34488290,
+  "manifest_inside_zip": "MANIFEST.json",
+  "created_at_utc": "2026-10-20T00:22:41.958381-03:00",
+  "local_workspace_path": "artifacts/evidencias/movemind-alimentacao-v2.1-benchmark-evidencias-2026-10-20.zip",
+  "published_release_url": null,
+  "retained_sql_examples": 19,
+  "instructions": "Resultados/capturas integrais no ZIP externo. Extrair fora do checkout e usar summarize.py --results.",
+  "implementation_commit": "5c1fbf70fc983d4a2c12869f9fca7f3a4fe8d87f"
+}

@@ -37,6 +37,7 @@ namespace MoveMind.DAO.Models.API
 
     public class MetasHabitoResponseDTO
     {
+        public MetasAlimentacaoResponseDTO? Alimentacao { get; set; }
         public bool ExisteAgua { get; set; }
         public bool ExisteSono { get; set; }
         public MetaHabitoResponseDTO? Agua { get; set; }

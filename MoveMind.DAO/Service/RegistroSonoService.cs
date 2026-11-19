@@ -12,7 +12,7 @@ namespace MoveMind.DAO.Service
 {
     public class RegistroSonoService : IRegistroSonoService
     {
-        private const decimal MetaPadraoHoras = 8m;
+        internal const decimal MetaPadraoHoras = 8m;
         private static readonly TimeSpan ToleranciaFuturo = TimeSpan.FromMinutes(5);
 
         private readonly ApplicationDbContext _context;

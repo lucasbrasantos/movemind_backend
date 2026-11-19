@@ -1,5 +1,4 @@
 using MoveMind.Util.Responses;
-using System.Text.Json;
 
 namespace MoveMind.API.Middleware
 {
@@ -20,9 +19,18 @@ namespace MoveMind.API.Middleware
             {
                 await _next(context);
             }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erro nao tratado ao processar {Method} {Path}.", context.Request.Method, context.Request.Path);
+                try
+                {
+                    _logger.LogError("Falha interna {ExceptionType}. RequestId {RequestId}. Stack {Stack}",
+                        ex.GetType().Name, context.TraceIdentifier, ex.StackTrace);
+                }
+                catch { }
 
                 if (context.Response.HasStarted)
                 {
@@ -32,15 +40,17 @@ namespace MoveMind.API.Middleware
                 context.Response.Clear();
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 context.Response.ContentType = "application/json";
+                context.Items[RequestDiagnosticsMiddleware.ErrorCodeItem] = "internal_error";
 
                 var response = new ResponseObject<object>
                 {
                     IsRequestSuccessful = false,
-                    ErrorMessage = "Erro interno ao processar a requisicao.",
+                    ErrorMessage = "Não foi possível concluir agora. Tente novamente em instantes.",
+                    Code = "internal_error",
                     Payload = null
                 };
 
-                await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+                await context.Response.WriteAsJsonAsync(response, context.RequestAborted);
             }
         }
     }

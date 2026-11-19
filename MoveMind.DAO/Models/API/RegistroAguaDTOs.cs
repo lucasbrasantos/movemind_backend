@@ -5,6 +5,8 @@ namespace MoveMind.DAO.Models.API
     public class RegistroAguaListagemRequestDTO : ListagemPaginadaRequest
     {
         public DateOnly? Data { get; set; }
+        public DateOnly? Inicio { get; set; }
+        public DateOnly? Fim { get; set; }
         public OrigemRegistro? OrigemRegistro { get; set; }
     }
 

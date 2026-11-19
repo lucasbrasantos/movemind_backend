@@ -210,6 +210,7 @@ namespace MoveMind.DAO.Service
 
             return new MetasHabitoResponseDTO
             {
+                Alimentacao = await MetaAlimentacaoService.ConsultarAsync(_context, usuarioId, MetaPeriodo.Hoje, cancellationToken),
                 ExisteAgua = agua is not null,
                 ExisteSono = sono is not null,
                 Agua = agua is null ? null : Map(agua),

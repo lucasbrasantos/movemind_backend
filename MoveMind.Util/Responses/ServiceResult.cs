@@ -7,6 +7,7 @@ namespace MoveMind.Util.Responses
         public ServiceResultType Type { get; set; } = ServiceResultType.Success;
         public bool ShowSuccessMessage { get; set; }
         public int? StatusCode { get; set; }
+        public string? Code { get; set; }
 
         public static ServiceResult New(
             bool success,
@@ -46,8 +47,8 @@ namespace MoveMind.Util.Responses
         public static ServiceResult Forbidden(string message, int? statusCode = null) =>
             New(false, message, ServiceResultType.Forbidden, false, statusCode);
 
-        public static ServiceResult NotFound(string message, int? statusCode = null) =>
-            New(false, message, ServiceResultType.NotFound, false, statusCode);
+        public static ServiceResult NotFound(string message, int? statusCode = null, string? code = null) =>
+            new() { Success = false, Message = message, Type = ServiceResultType.NotFound, StatusCode = statusCode, Code = code };
 
         public static ServiceResult Conflict(string message, int? statusCode = null) =>
             New(false, message, ServiceResultType.Conflict, false, statusCode);
@@ -103,8 +104,8 @@ namespace MoveMind.Util.Responses
         public new static ServiceResult<T> Forbidden(string message, int? statusCode = null) =>
             New(false, message, default, ServiceResultType.Forbidden, false, statusCode);
 
-        public new static ServiceResult<T> NotFound(string message, int? statusCode = null) =>
-            New(false, message, default, ServiceResultType.NotFound, false, statusCode);
+        public new static ServiceResult<T> NotFound(string message, int? statusCode = null, string? code = null) =>
+            new() { Success = false, Message = message, Type = ServiceResultType.NotFound, StatusCode = statusCode, Code = code };
 
         public new static ServiceResult<T> Conflict(string message, int? statusCode = null) =>
             New(false, message, default, ServiceResultType.Conflict, false, statusCode);

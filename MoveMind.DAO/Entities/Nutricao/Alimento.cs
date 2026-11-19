@@ -13,6 +13,7 @@ namespace MoveMind.DAO.Entities.Nutricao
         public bool Ativo { get; set; } = true;
         public DateTime CriadoEm { get; set; }
         public DateTime? AtualizadoEm { get; set; }
+        public int VersaoIndiceBusca { get; set; }
 
         public ICollection<AlimentoFonte> AlimentosFonte { get; set; } = [];
         public ICollection<AlimentoNutriente> AlimentosNutrientes { get; set; } = [];

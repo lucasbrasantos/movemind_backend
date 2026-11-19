@@ -3,11 +3,8 @@ namespace MoveMind.DAO.Models.API
     public class RegisterRequestDTO
     {
         public string NomeCompleto { get; set; } = string.Empty;
-        public string? NomeSocial { get; set; }
         public string Email { get; set; } = string.Empty;
         public string Senha { get; set; } = string.Empty;
-        public DateTime? DataNascimento { get; set; }
-        public string? FotoUrl { get; set; }
     }
 
     public class LoginRequestDTO

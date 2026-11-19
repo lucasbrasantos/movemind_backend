@@ -1,0 +1,12 @@
+@font-face{font-family:"Be Vietnam Pro";src:url("../fonts/BeVietnamPro-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("../fonts/BeVietnamPro-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("../fonts/BeVietnamPro-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+:root{
+  --canvas:#101722;--surface:#192230;--surface-raised:#212d3c;--input:#121c29;
+  --border:#39485b;--text:#eaf0f8;--muted:#adbdd1;--accent:#a6d6c8;--accent-ink:#102b24;
+  --info:#b4d3ff;--info-surface:#21334d;--success:#b3e0bc;--success-surface:#213b32;
+  --warning:#f4d49a;--warning-surface:#3c3222;--danger:#ffb9bb;--danger-surface:#452d38;
+  --font:"Be Vietnam Pro",system-ui,sans-serif;--mono:"Cascadia Code","SFMono-Regular",Consolas,monospace;
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-5:1.5rem;--space-6:2rem;
+  --radius-sm:.35rem;--radius:.65rem;--radius-lg:.9rem;--transition:140ms;
+}

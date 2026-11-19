@@ -207,10 +207,17 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int>("VersaoSessao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
+                        .IsUnique()
+                        .HasDatabaseName("EmailIndex")
+                        .HasFilter("[NormalizedEmail] IS NOT NULL");
 
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
@@ -218,6 +225,51 @@ namespace MoveMind.DAO.Migrations
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Identity.DesafioAutenticacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AspNetUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("ConsumidoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Finalidade")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Versao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AspNetUserId", "CriadoEm");
+
+                    b.ToTable("DesafioAutenticacao", (string)null);
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Identity.Usuario", b =>
@@ -316,6 +368,11 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<int>("VersaoIndiceBusca")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("CodigoBarras")
@@ -323,6 +380,8 @@ namespace MoveMind.DAO.Migrations
                         .HasFilter("[CodigoBarras] IS NOT NULL");
 
                     b.HasIndex("Nome");
+
+                    b.HasIndex("VersaoIndiceBusca", "Id");
 
                     b.ToTable("Alimento", (string)null);
                 });
@@ -396,6 +455,8 @@ namespace MoveMind.DAO.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AlimentoId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AlimentoId"), new[] { "FonteId", "Ativo", "CodigoExterno" });
 
                     b.HasIndex("ImportacaoLoteId");
 
@@ -484,6 +545,8 @@ namespace MoveMind.DAO.Migrations
 
                     b.HasIndex("AlimentoId", "NutrienteId")
                         .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AlimentoId", "NutrienteId"), new[] { "Ativo", "FontePrincipalId", "AlimentoFonteId", "NutrienteFonteId", "QuantidadePor100g", "PossuiTrace" });
 
                     b.ToTable("AlimentoNutriente", null, t =>
                         {
@@ -578,6 +641,29 @@ namespace MoveMind.DAO.Migrations
                             t.HasCheckConstraint("CK_AlimentoNutrienteFonte_QuantidadePorPorcao", "[QuantidadePorPorcao] IS NULL OR [QuantidadePorPorcao] >= 0");
 
                             t.HasCheckConstraint("CK_AlimentoNutrienteFonte_ValorNumerico", "[ValorNumerico] IS NULL OR [ValorNumerico] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.AlimentoTermoBusca", b =>
+                {
+                    b.Property<int>("AlimentoId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Tipo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Termo")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("AlimentoId", "Tipo", "Termo");
+
+                    b.HasIndex("Termo", "Tipo", "AlimentoId");
+
+                    b.ToTable("AlimentoTermoBusca", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AlimentoTermoBusca_Tipo", "[Tipo] IN (1,2,3)");
                         });
                 });
 
@@ -908,6 +994,13 @@ namespace MoveMind.DAO.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CodigoFalha")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CriadaEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("DataAnalise")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(0)
@@ -919,31 +1012,117 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EtapaProcessamento")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("ExclusaoFotoPendente")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ExpiraEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("FalhaRecuperavel")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("FinalizadaEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("HashConteudo")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("IdRequisicao")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ImagemContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("ImagemDisponivel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ImagemObjeto")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<string>("ImagemUrl")
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
+
+                    b.Property<DateTime?>("IniciadaEmUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ModeloIA")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<float>("NivelConfianca")
+                    b.Property<float?>("NivelConfianca")
                         .HasColumnType("real");
 
-                    b.Property<int>("RegistroRefeicaoId")
+                    b.Property<DateTime?>("ProcessamentoExpiraEmUtc")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("ProximaLimpezaEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RegistroRefeicaoId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ReprocessamentosJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
 
                     b.Property<string>("ResultadoJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("VersaoFluxo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("Estado", "CriadaEmUtc");
+
+                    b.HasIndex("ExclusaoFotoPendente", "ProximaLimpezaEmUtc");
 
                     b.HasIndex("RegistroRefeicaoId", "DataAnalise");
 
+                    b.HasIndex("UsuarioId", "IdRequisicao")
+                        .IsUnique()
+                        .HasFilter("[IdRequisicao] IS NOT NULL");
+
                     b.ToTable("AnaliseImagemRefeicao", null, t =>
                         {
-                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_NivelConfianca", "[NivelConfianca] >= 0 AND [NivelConfianca] <= 1");
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_Confirmada", "[Estado] <> 5 OR [RegistroRefeicaoId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_Estado", "[Estado] IN (1,2,3,4,5,6,7,8)");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_ReprocessamentosJson", "ISJSON([ReprocessamentosJson]) = 1");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_Tentativas", "[Tentativas] >= 0");
+
+                            t.HasCheckConstraint("CK_AnaliseImagemRefeicao_VersaoFluxo", "[VersaoFluxo] IN (1,2)");
                         });
                 });
 
@@ -1016,14 +1195,28 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<DateTime?>("ExcluidoEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("FonteClassificacao")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(3);
 
+                    b.Property<string>("FotoObjeto")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<string>("FotoUrl")
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("HashConteudo")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("IdRequisicao")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<float?>("NivelConfianca")
                         .HasColumnType("real");
@@ -1040,9 +1233,17 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
+                    b.Property<Guid>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UsuarioId", "DataHoraRegistro");
+
+                    b.HasIndex("UsuarioId", "IdRequisicao")
+                        .IsUnique()
+                        .HasFilter("[IdRequisicao] IS NOT NULL");
 
                     b.ToTable("RegistroRefeicao", null, t =>
                         {
@@ -1065,19 +1266,22 @@ namespace MoveMind.DAO.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal?>("Acucares")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<int?>("AlimentoId")
                         .HasColumnType("int");
 
+                    b.Property<string>("BaseNutricionalJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal?>("Calorias")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<decimal?>("Carboidratos")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("Descricao")
                         .IsRequired()
@@ -1085,8 +1289,8 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("nvarchar(255)");
 
                     b.Property<decimal?>("Fibras")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("FonteDados")
                         .IsRequired()
@@ -1096,8 +1300,8 @@ namespace MoveMind.DAO.Migrations
                         .HasDefaultValue("Manual");
 
                     b.Property<decimal?>("Gorduras")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<float?>("NivelConfianca")
                         .HasColumnType("real");
@@ -1107,19 +1311,22 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("nvarchar(512)");
 
                     b.Property<decimal?>("Proteinas")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("ProvenienciaJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("Quantidade")
-                        .HasPrecision(10, 3)
-                        .HasColumnType("decimal(10,3)");
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("RegistroRefeicaoId")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("Sodio")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("Unidade")
                         .IsRequired()
@@ -1136,19 +1343,23 @@ namespace MoveMind.DAO.Migrations
                         {
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Acucares", "[Acucares] IS NULL OR [Acucares] >= 0");
 
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_BaseNutricionalJson", "[BaseNutricionalJson] IS NULL OR ISJSON([BaseNutricionalJson]) = 1");
+
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Calorias", "[Calorias] IS NULL OR [Calorias] >= 0");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Carboidratos", "[Carboidratos] IS NULL OR [Carboidratos] >= 0");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Fibras", "[Fibras] IS NULL OR [Fibras] >= 0");
 
-                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA')");
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_FonteDados", "[FonteDados] IN ('Manual','TBCA','OpenFoodFacts','IA','IAEstimada')");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Gorduras", "[Gorduras] IS NULL OR [Gorduras] >= 0");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_NivelConfianca", "[NivelConfianca] IS NULL OR ([NivelConfianca] >= 0 AND [NivelConfianca] <= 1)");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Proteinas", "[Proteinas] IS NULL OR [Proteinas] >= 0");
+
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItem_ProvenienciaJson", "[ProvenienciaJson] IS NULL OR ISJSON([ProvenienciaJson]) = 1");
 
                             t.HasCheckConstraint("CK_RegistroRefeicaoItem_Quantidade", "[Quantidade] > 0");
 
@@ -1164,12 +1375,43 @@ namespace MoveMind.DAO.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("NutrienteId")
+                    b.Property<decimal>("BaseQuantidade")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("BaseUnidade")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("FonteDados")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("NutrienteId")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("Quantidade")
-                        .HasPrecision(10, 3)
-                        .HasColumnType("decimal(10,3)");
+                    b.Property<bool>("PossuiTrace")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("Quantidade")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal?>("QuantidadePor100g")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<int>("RegistroRefeicaoItemId")
                         .HasColumnType("int");
@@ -1183,12 +1425,18 @@ namespace MoveMind.DAO.Migrations
 
                     b.HasIndex("NutrienteId");
 
-                    b.HasIndex("RegistroRefeicaoItemId", "NutrienteId")
+                    b.HasIndex("RegistroRefeicaoItemId", "Codigo")
                         .IsUnique();
+
+                    b.HasIndex("RegistroRefeicaoItemId", "NutrienteId")
+                        .IsUnique()
+                        .HasFilter("[NutrienteId] IS NOT NULL");
 
                     b.ToTable("RegistroRefeicaoItemNutriente", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Quantidade", "[Quantidade] >= 0");
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Base", "[BaseQuantidade] > 0 AND ([QuantidadePor100g] IS NULL OR [QuantidadePor100g] >= 0)");
+
+                            t.HasCheckConstraint("CK_RegistroRefeicaoItemNutriente_Quantidade", "[Quantidade] IS NULL OR [Quantidade] >= 0");
                         });
                 });
 
@@ -1240,6 +1488,20 @@ namespace MoveMind.DAO.Migrations
 
                             t.HasCheckConstraint("CK_RegistroSono_QualidadeSono", "[QualidadeSono] IS NULL OR [QualidadeSono] BETWEEN 1 AND 5");
                         });
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("ConfiguracaoMetaAlimentacao", (string)null);
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InsightGerado", b =>
@@ -1482,6 +1744,58 @@ namespace MoveMind.DAO.Migrations
                     b.ToTable("Medicamento", (string)null);
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaAlimentacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CaloriasKcal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("CarboidratosDisponiveisG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("Fim")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("GordurasG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ProteinasG")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Inicio")
+                        .IsUnique();
+
+                    b.ToTable("MetaAlimentacao", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MetaAlimentacao_CaloriasKcal", "[CaloriasKcal] IS NULL OR [CaloriasKcal] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_CarboidratosDisponiveisG", "[CarboidratosDisponiveisG] IS NULL OR [CarboidratosDisponiveisG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_GordurasG", "[GordurasG] IS NULL OR [GordurasG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_ProteinasG", "[ProteinasG] IS NULL OR [ProteinasG] > 0");
+
+                            t.HasCheckConstraint("CK_MetaAlimentacao_Vigencia", "[Fim] IS NULL OR [Fim] >= [Inicio]");
+                        });
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaHabito", b =>
                 {
                     b.Property<int>("Id")
@@ -1671,7 +1985,7 @@ namespace MoveMind.DAO.Migrations
 
                     b.ToTable("PrioridadeHabito", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2)");
+                            t.HasCheckConstraint("CK_PrioridadeHabito_TipoHabito", "[TipoHabito] IN (1,2,3)");
                         });
                 });
 
@@ -1756,6 +2070,17 @@ namespace MoveMind.DAO.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Identity.DesafioAutenticacao", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.ApplicationUser", "AspNetUser")
+                        .WithMany()
+                        .HasForeignKey("AspNetUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AspNetUser");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Identity.Usuario", b =>
@@ -1871,6 +2196,17 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("NutrienteFonte");
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.AlimentoTermoBusca", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Nutricao.Alimento", "Alimento")
+                        .WithMany()
+                        .HasForeignKey("AlimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Alimento");
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Nutricao.CacheNutricional", b =>
                 {
                     b.HasOne("MoveMind.DAO.Entities.Nutricao.Alimento", "Alimento")
@@ -1939,10 +2275,17 @@ namespace MoveMind.DAO.Migrations
                     b.HasOne("MoveMind.DAO.Entities.Registros.RegistroRefeicao", "RegistroRefeicao")
                         .WithMany("AnalisesImagem")
                         .HasForeignKey("RegistroRefeicaoId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("RegistroRefeicao");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Registros.RegistroAgua", b =>
@@ -1990,8 +2333,7 @@ namespace MoveMind.DAO.Migrations
                     b.HasOne("MoveMind.DAO.Entities.Nutricao.Nutriente", "Nutriente")
                         .WithMany("RegistrosRefeicaoItemNutriente")
                         .HasForeignKey("NutrienteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("MoveMind.DAO.Entities.Registros.RegistroRefeicaoItem", "RegistroRefeicaoItem")
                         .WithMany("Nutrientes")
@@ -2009,6 +2351,17 @@ namespace MoveMind.DAO.Migrations
                     b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
                         .WithMany("RegistrosSono")
                         .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithOne()
+                        .HasForeignKey("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", "UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -2056,6 +2409,17 @@ namespace MoveMind.DAO.Migrations
                         .IsRequired();
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaAlimentacao", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", "Configuracao")
+                        .WithMany("Periodos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Configuracao");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.MetaHabito", b =>
@@ -2209,6 +2573,11 @@ namespace MoveMind.DAO.Migrations
             modelBuilder.Entity("MoveMind.DAO.Entities.Registros.RegistroRefeicaoItem", b =>
                 {
                     b.Navigation("Nutrientes");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.ConfiguracaoMetaAlimentacao", b =>
+                {
+                    b.Navigation("Periodos");
                 });
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
