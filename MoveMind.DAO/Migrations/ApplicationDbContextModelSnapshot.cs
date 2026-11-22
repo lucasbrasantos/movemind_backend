@@ -1567,6 +1567,43 @@ namespace MoveMind.DAO.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InstalacaoPush", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("AtualizadaEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Fid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Versao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fid")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "Ativa", "AtualizadaEmUtc");
+
+                    b.ToTable("InstalacaoPush", (string)null);
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
                 {
                     b.Property<int>("Id")
@@ -1864,6 +1901,10 @@ namespace MoveMind.DAO.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ArquivadaEm")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
                     b.Property<int>("Canal")
                         .HasColumnType("int");
 
@@ -1888,6 +1929,11 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<string>("TipoPush")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1901,6 +1947,8 @@ namespace MoveMind.DAO.Migrations
                     b.HasIndex("LembreteId");
 
                     b.HasIndex("UsuarioId", "DataHoraEnvio");
+
+                    b.HasIndex("UsuarioId", "Canal", "ArquivadaEm", "Id");
 
                     b.ToTable("Notificacao", null, t =>
                         {
@@ -2372,6 +2420,17 @@ namespace MoveMind.DAO.Migrations
                 {
                     b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
                         .WithMany("InsightsGerados")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InstalacaoPush", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

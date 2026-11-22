@@ -14,6 +14,8 @@ namespace MoveMind.DAO.Entities.Saude
         public string Mensagem { get; set; } = string.Empty;
         public DateTime DataHoraEnvio { get; set; }
         public DateTime? LidaEm { get; set; }
+        public DateTime? ArquivadaEm { get; set; }
+        public string? TipoPush { get; set; }
 
         public Usuario Usuario { get; set; } = null!;
         public Lembrete? Lembrete { get; set; }

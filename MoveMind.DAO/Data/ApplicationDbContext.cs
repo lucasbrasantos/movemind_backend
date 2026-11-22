@@ -32,6 +32,7 @@ namespace MoveMind.DAO.Data
         public DbSet<Medicamento> Medicamentos => Set<Medicamento>();
         public DbSet<Lembrete> Lembretes => Set<Lembrete>();
         public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
+        public DbSet<InstalacaoPush> InstalacoesPush => Set<InstalacaoPush>();
         public DbSet<InsightGerado> InsightsGerados => Set<InsightGerado>();
         public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
         public DbSet<Fonte> Fontes => Set<Fonte>();
@@ -201,11 +202,25 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.Mensagem).HasMaxLength(512).IsRequired();
                 entity.Property(e => e.DataHoraEnvio).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.Property(e => e.LidaEm).HasPrecision(0);
+                entity.Property(e => e.ArquivadaEm).HasPrecision(0);
+                entity.Property(e => e.TipoPush).HasMaxLength(32).IsUnicode(false);
+                entity.HasIndex(e => new { e.UsuarioId, e.Canal, e.ArquivadaEm, e.Id });
                 entity.HasIndex(e => new { e.UsuarioId, e.DataHoraEnvio });
                 entity.HasCheckConstraint("CK_Notificacao_Canal", "[Canal] IN (1,2,3)");
                 entity.HasCheckConstraint("CK_Notificacao_Status", "[Status] IN (1,2,3,4)");
                 entity.HasOne(e => e.Usuario).WithMany(e => e.Notificacoes).HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasOne(e => e.Lembrete).WithMany(e => e.Notificacoes).HasForeignKey(e => e.LembreteId).OnDelete(DeleteBehavior.NoAction);
+            });
+
+            modelBuilder.Entity<InstalacaoPush>(entity =>
+            {
+                entity.ToTable("InstalacaoPush");
+                entity.Property(e => e.Id).ValueGeneratedNever();
+                entity.Property(e => e.Fid).HasMaxLength(128).IsUnicode(false).UseCollation("Latin1_General_100_BIN2").IsRequired();
+                entity.Property(e => e.Versao).IsRowVersion();
+                entity.HasIndex(e => e.Fid).IsUnique();
+                entity.HasIndex(e => new { e.UsuarioId, e.Ativa, e.AtualizadaEmUtc });
+                entity.HasOne(e => e.Usuario).WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<InsightGerado>(entity =>
