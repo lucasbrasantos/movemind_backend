@@ -16,6 +16,10 @@ public class InsightsController(IInsightsService insightsService) : ControllerBa
     public Task<IActionResult> ObterResumo([FromQuery] string? periodo, CancellationToken cancellationToken) =>
         ConsultarAsync(id => insightsService.ObterResumoAsync(id, periodo, cancellationToken));
 
+    [HttpGet("recomendacoes")]
+    public Task<IActionResult> ObterRecomendacoes(CancellationToken cancellationToken) =>
+        ConsultarAsync(id => insightsService.ObterRecomendacoesAsync(id, cancellationToken));
+
     [HttpGet("agua")]
     public Task<IActionResult> ObterAgua([FromQuery] string? periodo, CancellationToken cancellationToken) =>
         ConsultarAsync(id => insightsService.ObterAguaAsync(id, periodo, cancellationToken));

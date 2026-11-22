@@ -52,6 +52,80 @@ public class InsightsTests
     }
 
     [Fact]
+    public async Task RecomendacoesUsamSeteDiasEncerradosEMetaConfigurada()
+    {
+        await using var db = CriarContexto();
+        db.RegistrosAgua.AddRange(Agua(1, 10, 1000), Agua(1, 11, 2000),
+            Agua(1, 12, 2500), Agua(1, 13, 1800), Agua(1, 17, 5000), Agua(2, 14, 9000));
+        db.MetasHabito.Add(MetaAgua(11, null, 2m, PeriodicidadeMeta.Diaria));
+        await db.SaveChangesAsync();
+
+        var resultado = (await new InsightsService(db, new Relogio())
+            .ObterRecomendacoesAsync(1, default)).Data!;
+
+        Assert.Equal(new DateOnly(2026, 11, 10), resultado.Periodo.Inicio);
+        Assert.Equal(new DateOnly(2026, 11, 16), resultado.Periodo.Fim);
+        Assert.Equal(4, resultado.Agua.Metrica.DiasComRegistros);
+        Assert.Equal("2 de 3 dias na meta", resultado.Agua.Destaque);
+        Assert.Equal("Acrescente 200 mL em uma pausa", resultado.Agua.Titulo);
+        Assert.Contains("pausa da tarde", resultado.Agua.Texto);
+        Assert.Null(resultado.Sono.Metrica.MediaDiaria);
+        Assert.Equal("Registre seu próximo sono ao acordar", resultado.Sono.Titulo);
+        Assert.Equal(0, resultado.Alimentacao.Metrica.DiasComValor);
+    }
+
+    [Fact]
+    public async Task RecomendacoesSugeremHorarioEProteinaAPartirDosRegistrosComparaveis()
+    {
+        await using var db = CriarContexto();
+        var metaSono = MetaAgua(10, null, 8, PeriodicidadeMeta.Diaria);
+        metaSono.TipoHabito = TipoHabito.Sono;
+        metaSono.Unidade = "horas";
+        db.MetasHabito.Add(metaSono);
+        foreach (var inicio in new[] { Data(11, 23).AddMinutes(50), Data(13, 0).AddMinutes(10), Data(15, 0) })
+        {
+            db.RegistrosSono.Add(new RegistroSono
+            {
+                UsuarioId = 1, InicioSono = inicio, FimSono = inicio.AddHours(7), DuracaoMinutos = 420
+            });
+        }
+
+        db.MetasAlimentacao.Add(new MetaAlimentacao { UsuarioId = 1, Inicio = new(2026, 11, 10), ProteinasG = 100 });
+        foreach (var dia in new[] { 11, 12, 13 })
+            db.RegistrosRefeicao.AddRange(Refeicao(1, dia, Item("A", 40)), Refeicao(1, dia, Item("B", 40)));
+        db.RegistrosRefeicao.AddRange(
+            Refeicao(1, 14, Item("Parcial", null)), Refeicao(1, 14, Item("Conhecido", 110)),
+            Refeicao(1, 15, Item("Única refeição", 110)));
+        await db.SaveChangesAsync();
+
+        var resultado = (await new InsightsService(db, new Relogio()).ObterRecomendacoesAsync(1, default)).Data!;
+
+        Assert.Equal("Tente deitar 30 min mais cedo", resultado.Sono.Titulo);
+        Assert.Contains("00:00", resultado.Sono.Texto);
+        Assert.Contains("23:30", resultado.Sono.Texto);
+        Assert.Equal("Inclua cerca de 15 g a mais de proteína", resultado.Alimentacao.Titulo);
+        Assert.Equal("0 de 3 dias na meta de proteína", resultado.Alimentacao.Destaque);
+    }
+
+    [Fact]
+    public async Task RecomendacoesNaoUsamMetaPadraoOuMetaAlimentarQueMudouHoje()
+    {
+        await using var db = CriarContexto();
+        db.RegistrosAgua.AddRange(Agua(1, 11, 1000), Agua(1, 12, 1000), Agua(1, 13, 1000));
+        db.MetasAlimentacao.AddRange(
+            new MetaAlimentacao { UsuarioId = 1, Inicio = new(2026, 11, 10), Fim = new(2026, 11, 16), ProteinasG = 100 },
+            new MetaAlimentacao { UsuarioId = 1, Inicio = new(2026, 11, 17), ProteinasG = 80 });
+        foreach (var dia in new[] { 11, 12, 13 })
+            db.RegistrosRefeicao.AddRange(Refeicao(1, dia, Item("A", 40)), Refeicao(1, dia, Item("B", 30)));
+        await db.SaveChangesAsync();
+
+        var resultado = (await new InsightsService(db, new Relogio()).ObterRecomendacoesAsync(1, default)).Data!;
+        Assert.Equal("Defina sua meta de água", resultado.Agua.Titulo);
+        Assert.Equal("Confira a proteína da próxima refeição", resultado.Alimentacao.Titulo);
+        Assert.Null(resultado.Alimentacao.Destaque);
+    }
+
+    [Fact]
     public async Task AguaComMetaSemanalConsideraDiasForaDaJanelaSemSomarHoje()
     {
         await using var db = CriarContexto();
