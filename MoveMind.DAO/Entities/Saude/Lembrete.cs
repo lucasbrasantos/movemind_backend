@@ -18,6 +18,8 @@ namespace MoveMind.DAO.Entities.Saude
         public DateTime? ExcluidoEmUtc { get; set; }
         public Guid VersaoAgenda { get; set; }
         public Guid? ChaveCadastro { get; set; }
+        public int? MedicamentoId { get; set; }
+        public Medicamento? Medicamento { get; set; }
         public string DiasSemana { get; set; } = string.Empty;
         public string? ReferenciaTipo { get; set; }
         public string? ReferenciaId { get; set; }

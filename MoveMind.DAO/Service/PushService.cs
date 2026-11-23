@@ -68,6 +68,7 @@ public sealed class PushService(ApplicationDbContext context, IEnvioPush envio, 
             ModuloDestino.Agua => "water_reminder",
             ModuloDestino.Sono => "sleep_reminder",
             ModuloDestino.Alimentacao => "food_reminder",
+            ModuloDestino.Medicamento => "medication_reminder",
             _ => "custom_reminder"
         };
         return EnviarAsync(lembrete.UsuarioId, tipo, lembrete.Titulo,

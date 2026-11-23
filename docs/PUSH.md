@@ -64,3 +64,11 @@ Este cadastro repete nos dias úteis.
 Os tipos são `agua`, `sono`, `alimentacao` e `personalizado`. Os dias vão de 1 (segunda) a 7 (domingo). Para **Uma vez**, envie a data em `dataUnica` e `diasSemana: []`.
 
 O worker da API consulta as ocorrências a cada 15 segundos. A atualização condicional da agenda reserva cada ocorrência para um único worker. Após uma interrupção, horários atrasados mais de cinco minutos são descartados. O Firebase entrega aos aparelhos ativos e o aviso entra no histórico quando o Firebase aceita o envio.
+
+## Medicamentos
+
+O contrato autenticado usa `GET` e `POST /api/v1/me/medicamentos` e `PUT` e `DELETE /api/v1/me/medicamentos/{id}`. O cadastro recebe `nome`, dose padrão em `dose`, `descricao` opcional, `diasSemana` de 1 a 7, `horarios` com objetos `{ "hora": "09:00", "dose": null }` e `lembretesAtivos`. `dose: null` usa a dose padrão naquele horário. A agenda usa o horário de Brasília e mantém um único lembrete vinculado por medicamento. Desligar os lembretes preserva a rotina. Arquivar retira o item dos ativos e desativa os envios.
+
+A migration `RotinaMedicamentos` preserva registros que usam o campo anterior `horario`. O backend registra `criadoEm` para novos cadastros, enquanto os antigos sem essa informação retornam `null`. A pausa por conta também vale para medicamentos. O push carrega `medication_reminder` com texto genérico.
+
+Use `GET /api/v1/me/medicamentos?incluirArquivados=true` para consultar também os arquivados. `proximoHorario` descreve a rotina cadastrada. `proximo` descreve o próximo envio agendado e fica vazio durante a pausa.

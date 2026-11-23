@@ -185,6 +185,8 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.Mensagem).HasMaxLength(512);
                 entity.Property(e => e.Horario).HasPrecision(0);
                 entity.Property(e => e.VersaoAgenda).IsConcurrencyToken();
+                entity.HasOne(e => e.Medicamento).WithOne().HasForeignKey<Lembrete>(e => e.MedicamentoId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 entity.HasIndex(e => new { e.UsuarioId, e.ChaveCadastro }).IsUnique()
                     .HasFilter("[ChaveCadastro] IS NOT NULL");
                 entity.HasIndex(e => e.ProximoEnvioEmUtc).HasFilter("[ProximoEnvioEmUtc] IS NOT NULL");

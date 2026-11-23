@@ -57,6 +57,7 @@ namespace MoveMind.API
             builder.Services.AddSingleton<IEnvioPush, FirebasePushSender>();
             builder.Services.AddScoped<PushService>();
             builder.Services.AddScoped<LembreteService>();
+            builder.Services.AddScoped<MedicamentoService>();
             builder.Services.AddScoped<LembreteDisparador>();
             builder.Services.AddHostedService<LembreteWorker>();
             builder.Services.AddScoped<IEmailAutenticacao, SmtpEmailAutenticacao>();

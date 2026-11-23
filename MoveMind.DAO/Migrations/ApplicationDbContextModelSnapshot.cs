@@ -1648,6 +1648,9 @@ namespace MoveMind.DAO.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("MedicamentoId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Mensagem")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
@@ -1684,6 +1687,10 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MedicamentoId")
+                        .IsUnique()
+                        .HasFilter("[MedicamentoId] IS NOT NULL");
 
                     b.HasIndex("ProximoEnvioEmUtc")
                         .HasFilter("[ProximoEnvioEmUtc] IS NOT NULL");
@@ -1778,6 +1785,9 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("CriadoEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Dose")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1800,6 +1810,9 @@ namespace MoveMind.DAO.Migrations
                     b.Property<string>("Observacoes")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("RotinaJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
@@ -2470,11 +2483,18 @@ namespace MoveMind.DAO.Migrations
 
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
                 {
+                    b.HasOne("MoveMind.DAO.Entities.Saude.Medicamento", "Medicamento")
+                        .WithOne()
+                        .HasForeignKey("MoveMind.DAO.Entities.Saude.Lembrete", "MedicamentoId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
                         .WithMany("Lembretes")
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Medicamento");
 
                     b.Navigation("Usuario");
                 });

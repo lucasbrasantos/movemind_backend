@@ -70,6 +70,55 @@ public sealed class LembreteTests
             novo with { Horarios = ["08:00", "08:00"] }, default)).Type);
     }
 
+    [Fact]
+    public async Task MedicamentoTemAgendaPrivadaEObedeceAPausaDaConta()
+    {
+        await using var db = await ContextoEmMemoria();
+        var clock = new Relogio { Agora = SegundaAsOito };
+        var medicamentos = new MedicamentoService(db, clock);
+        var agenda = new LembreteService(db, clock);
+        Assert.True((await medicamentos.SalvarAsync(1, null, new("Exemplo", "Dose cadastrada", "09:00"), default)).Success);
+        var item = Assert.Single((await medicamentos.ListarAsync(1, default)).Data!.Itens);
+        Assert.Equal(new DateTime(2026, 11, 23, 9, 0, 0), item.Proximo);
+        Assert.Empty((await medicamentos.ListarAsync(2, default)).Data!.Itens);
+        Assert.Empty((await agenda.ListarAsync(1, default)).Data!.Lembretes);
+        Assert.Equal("Lembrete de medicamento", Assert.Single(db.Lembretes).Titulo);
+
+        await agenda.PausarAgendaAsync(1, true, default);
+        Assert.Null(Assert.Single((await medicamentos.ListarAsync(1, default)).Data!.Itens).Proximo);
+        await agenda.PausarAgendaAsync(1, false, default);
+        Assert.NotNull(Assert.Single((await medicamentos.ListarAsync(1, default)).Data!.Itens).Proximo);
+
+        await medicamentos.ArquivarAsync(1, item.Id, default);
+        Assert.Empty((await medicamentos.ListarAsync(1, default)).Data!.Itens);
+        Assert.False(Assert.Single((await medicamentos.ListarAsync(1, default, incluirArquivados: true)).Data!.Itens).Ativo);
+        Assert.False(Assert.Single(db.Lembretes).Ativo);
+    }
+
+    [Fact]
+    public async Task RotinaMultihorarioPreservaDosesEDiasComAvisosOpcionais()
+    {
+        await using var db = await ContextoEmMemoria();
+        var service = new MedicamentoService(db, new Relogio { Agora = SegundaAsOito });
+        var cadastro = new SalvarMedicamentoDTO("Exemplo", "Dose padrão",
+            Descricao: "Descrição", Horarios: [new("18:00", "Dose da noite"), new("09:00", null)],
+            DiasSemana: [1, 3], LembretesAtivos: false);
+        Assert.True((await service.SalvarAsync(1, null, cadastro, default)).Success);
+        Assert.Empty(db.Lembretes);
+        var item = Assert.Single((await service.ListarAsync(1, default)).Data!.Itens);
+        Assert.Equal("Dose da noite", item.Horarios[1].Dose);
+        Assert.Equal(new DateTime(2026, 11, 23, 9, 0, 0), item.ProximoHorario);
+        Assert.Null(item.Proximo);
+        Assert.NotNull(item.CriadoEm);
+        Assert.True((await service.SalvarAsync(1, item.Id, cadastro with { LembretesAtivos = true }, default)).Success);
+        var lembrete = Assert.Single(db.Lembretes);
+        Assert.Equal("18:00", lembrete.HorariosAdicionais);
+        Assert.Equal("1,3", lembrete.DiasSemana);
+        Assert.True((await service.SalvarAsync(1, item.Id, cadastro, default)).Success);
+        Assert.False(lembrete.Ativo);
+        Assert.Equal(2, Assert.Single((await service.ListarAsync(1, default)).Data!.Itens).Horarios.Length);
+    }
+
     [AgendaLembretesSqlFact]
     public async Task AgendamentoUnicoDisparaUmaVezEGravaNaCentral()
     {
@@ -93,16 +142,24 @@ public sealed class LembreteTests
         Assert.True((await push.RegistrarAsync(usuario.Id, new(Guid.NewGuid(), "c" + Guid.NewGuid().ToString("N")), default)).Success);
         Assert.True((await agenda.SalvarAsync(usuario.Id, null, new(
             "personalizado", "Levar as chaves", "Mesa", ["09:00"], [], new DateOnly(2026, 11, 23)), default)).Success);
+        var medicamentos = new MedicamentoService(db, clock);
+        Assert.True((await medicamentos.SalvarAsync(usuario.Id, null, new("Exemplo", "Dose registrada", "09:00"), default)).Success);
+        Assert.NotNull(Assert.Single((await medicamentos.ListarAsync(usuario.Id, default)).Data!.Itens).Proximo);
 
         clock.Agora = SegundaAsOito.AddHours(1);
         var worker = new LembreteDisparador(db, push, clock);
         await worker.ProcessarAsync(default);
         await worker.ProcessarAsync(default);
 
-        var aviso = Assert.Single(envio.Avisos, a => a.UsuarioId == usuario.Id).Aviso;
+        Assert.Equal(2, envio.Avisos.Count(a => a.UsuarioId == usuario.Id));
+        var aviso = Assert.Single(envio.Avisos, a => a.UsuarioId == usuario.Id && a.Aviso.Tipo == "custom_reminder").Aviso;
+        var avisoMedicamento = Assert.Single(envio.Avisos,
+            a => a.UsuarioId == usuario.Id && a.Aviso.Tipo == "medication_reminder").Aviso;
         Assert.Equal("custom_reminder", aviso.Tipo);
         Assert.Equal("Levar as chaves", aviso.Titulo);
-        Assert.Equal(aviso.Id, Assert.Single((await push.ListarAsync(usuario.Id, null, default)).Data!.Itens).Id);
+        Assert.Equal("Lembrete de medicamento", avisoMedicamento.Titulo);
+        Assert.DoesNotContain("Dose registrada", avisoMedicamento.Mensagem);
+        Assert.Contains((await push.ListarAsync(usuario.Id, null, default)).Data!.Itens, n => n.Id == aviso.Id);
         Assert.False(Assert.Single((await agenda.ListarAsync(usuario.Id, default)).Data!.Lembretes).Ativo);
         await transaction.RollbackAsync();
     }

@@ -12,7 +12,7 @@ namespace MoveMind.DAO.Service;
 public sealed class LembreteService(ApplicationDbContext context, TimeProvider clock)
 {
     private IQueryable<Lembrete> DaConta(int usuarioId) =>
-        context.Lembretes.Where(l => l.UsuarioId == usuarioId && l.ExcluidoEmUtc == null);
+        context.Lembretes.Where(l => l.UsuarioId == usuarioId && l.ExcluidoEmUtc == null && l.MedicamentoId == null);
 
     private DateTime AgoraUtc() => clock.GetUtcNow().UtcDateTime;
 
@@ -112,7 +112,8 @@ public sealed class LembreteService(ApplicationDbContext context, TimeProvider c
         if (!pausados)
         {
             var agora = AgoraUtc();
-            var ativos = await DaConta(usuarioId).Where(l => l.Ativo).ToArrayAsync(ct);
+            var ativos = await context.Lembretes.Where(l => l.UsuarioId == usuarioId &&
+                l.ExcluidoEmUtc == null && l.Ativo).ToArrayAsync(ct);
             foreach (var lembrete in ativos)
             {
                 lembrete.ProximoEnvioEmUtc = LembreteAgenda.Proximo(lembrete, agora);
