@@ -34,3 +34,33 @@ A migration `CentralNotificacoesPush` amplia a tabela `Notificacao`. Cada dispar
 | `POST /api/v1/me/push/notificacoes/{id}/lida` | Marca um aviso da conta como lido. |
 | `POST /api/v1/me/push/notificacoes/ler-todas` | Corpo `{ "ateId": 123 }`. Marca como lidos os avisos até o ID mais recente exibido. |
 | `POST /api/v1/me/push/notificacoes/limpar-lidas` | Mesmo corpo. Arquiva somente os avisos lidos até o ID informado. |
+
+## Agenda de lembretes
+
+O contrato autenticado usa `/api/v1/me/lembretes`. A migration `AgendaLembretes` acrescenta os horários adicionais, a próxima ocorrência, a data de ocorrência única e a pausa por conta. O backend calcula os horários em Brasília e grava as ocorrências em UTC.
+
+| Rota | Uso |
+| --- | --- |
+| `GET /api/v1/me/lembretes` | Retorna a agenda, o estado `pausados` e a data `hoje` em Brasília. |
+| `POST /api/v1/me/lembretes` | Cria um lembrete. O app envia um UUID opcional `chaveCadastro` para que uma nova tentativa do mesmo cadastro não duplique o item. |
+| `PUT /api/v1/me/lembretes/{id}` | Edita tipo, nome, mensagem, horários e repetição. |
+| `PUT /api/v1/me/lembretes/{id}/estado` | Corpo `{ "ativo": false }` para pausar um lembrete. |
+| `PUT /api/v1/me/lembretes/pausa` | Corpo `{ "pausados": true }` para pausar a agenda da conta. Envie `false` para retomar. |
+| `DELETE /api/v1/me/lembretes/{id}` | Retira o lembrete da agenda e preserva os avisos da central. |
+
+Este cadastro repete nos dias úteis.
+
+```json
+{
+  "tipo": "personalizado",
+  "titulo": "Levar as chaves",
+  "mensagem": "As chaves estão na mesa.",
+  "horarios": ["09:00", "13:00"],
+  "diasSemana": [1, 2, 3, 4, 5],
+  "dataUnica": null
+}
+```
+
+Os tipos são `agua`, `sono`, `alimentacao` e `personalizado`. Os dias vão de 1 (segunda) a 7 (domingo). Para **Uma vez**, envie a data em `dataUnica` e `diasSemana: []`.
+
+O worker da API consulta as ocorrências a cada 15 segundos. A atualização condicional da agenda reserva cada ocorrência para um único worker. Após uma interrupção, horários atrasados mais de cinco minutos são descartados. O Firebase entrega aos aparelhos ativos e o aviso entra no histórico quando o Firebase aceita o envio.

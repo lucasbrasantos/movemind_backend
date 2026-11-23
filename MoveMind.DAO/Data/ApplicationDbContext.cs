@@ -184,6 +184,10 @@ namespace MoveMind.DAO.Data
                 entity.Property(e => e.Titulo).HasMaxLength(255).IsRequired();
                 entity.Property(e => e.Mensagem).HasMaxLength(512);
                 entity.Property(e => e.Horario).HasPrecision(0);
+                entity.Property(e => e.VersaoAgenda).IsConcurrencyToken();
+                entity.HasIndex(e => new { e.UsuarioId, e.ChaveCadastro }).IsUnique()
+                    .HasFilter("[ChaveCadastro] IS NOT NULL");
+                entity.HasIndex(e => e.ProximoEnvioEmUtc).HasFilter("[ProximoEnvioEmUtc] IS NOT NULL");
                 entity.Property(e => e.DiasSemana).HasMaxLength(64).IsRequired();
                 entity.Property(e => e.ReferenciaTipo).HasMaxLength(128);
                 entity.Property(e => e.ReferenciaId).HasMaxLength(128);

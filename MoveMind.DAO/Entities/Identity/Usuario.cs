@@ -15,6 +15,7 @@ namespace MoveMind.DAO.Entities.Identity
         public bool Ativo { get; set; } = true;
         public DateTime DataCadastro { get; set; }
         public DateTime? UltimoAcessoEm { get; set; }
+        public bool LembretesPausados { get; set; }
 
         public ApplicationUser AspNetUser { get; set; } = null!;
         public PerfilSaude? PerfilSaude { get; set; }

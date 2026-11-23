@@ -51,16 +51,6 @@ public sealed class PushService(ApplicationDbContext context, IEnvioPush envio, 
 
     public async Task<ServiceResult<ResultadoEnvioPushDTO>> EnviarAsync(int usuarioId, TipoAvisoPush tipo, CancellationToken ct)
     {
-        var consulta = context.InstalacoesPush
-            .Where(i => i.UsuarioId == usuarioId && i.Ativa && i.Usuario.Ativo)
-            .OrderByDescending(i => i.AtualizadaEmUtc).ThenBy(i => i.Id);
-        var instalacoes = tipo == TipoAvisoPush.Teste
-            ? await consulta.Take(1).ToArrayAsync(ct)
-            : await consulta.ToArrayAsync(ct);
-        if (instalacoes.Length == 0)
-            return ServiceResult<ResultadoEnvioPushDTO>.NotFound(
-                "Ative as notificações no Android antes de enviar.", code: "push_no_installation");
-
         var (tipoPush, titulo, mensagem) = tipo switch
         {
             TipoAvisoPush.LembreteAgua => ("water_reminder", "Hora de cuidar da hidratação", "Abra o MoveMind para registrar água."),
@@ -68,9 +58,37 @@ public sealed class PushService(ApplicationDbContext context, IEnvioPush envio, 
             TipoAvisoPush.Teste => ("push_test", "MoveMind", "Este é um teste de notificação."),
             _ => throw new ArgumentOutOfRangeException(nameof(tipo))
         };
+        return await EnviarAsync(usuarioId, tipoPush, titulo, mensagem, null, tipo == TipoAvisoPush.Teste, ct);
+    }
+
+    public Task<ServiceResult<ResultadoEnvioPushDTO>> EnviarLembreteAsync(Lembrete lembrete, CancellationToken ct)
+    {
+        var tipo = lembrete.ModuloDestino switch
+        {
+            ModuloDestino.Agua => "water_reminder",
+            ModuloDestino.Sono => "sleep_reminder",
+            ModuloDestino.Alimentacao => "food_reminder",
+            _ => "custom_reminder"
+        };
+        return EnviarAsync(lembrete.UsuarioId, tipo, lembrete.Titulo,
+            lembrete.Mensagem ?? "Você tem um lembrete programado.", lembrete.Id, false, ct);
+    }
+
+    private async Task<ServiceResult<ResultadoEnvioPushDTO>> EnviarAsync(
+        int usuarioId, string tipoPush, string titulo, string mensagem, int? lembreteId, bool teste, CancellationToken ct)
+    {
+        var consulta = context.InstalacoesPush
+            .Where(i => i.UsuarioId == usuarioId && i.Ativa && i.Usuario.Ativo)
+            .OrderByDescending(i => i.AtualizadaEmUtc).ThenBy(i => i.Id);
+        var instalacoes = teste ? await consulta.Take(1).ToArrayAsync(ct) : await consulta.ToArrayAsync(ct);
+        if (instalacoes.Length == 0)
+            return ServiceResult<ResultadoEnvioPushDTO>.NotFound(
+                "Ative as notificações no Android antes de enviar.", code: "push_no_installation");
+
         var notificacao = new Notificacao
         {
             UsuarioId = usuarioId,
+            LembreteId = lembreteId,
             Canal = CanalNotificacao.Push,
             Status = StatusNotificacao.Agendada,
             TipoPush = tipoPush,

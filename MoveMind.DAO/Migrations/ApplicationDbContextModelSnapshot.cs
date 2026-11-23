@@ -303,6 +303,9 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
 
+                    b.Property<bool>("LembretesPausados")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NomeCompleto")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1617,20 +1620,33 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<Guid?>("ChaveCadastro")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(0)
                         .HasColumnType("datetime2(0)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<DateOnly?>("DataUnica")
+                        .HasColumnType("date");
+
                     b.Property<string>("DiasSemana")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTime?>("ExcluidoEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<TimeSpan>("Horario")
                         .HasPrecision(0)
                         .HasColumnType("time(0)");
+
+                    b.Property<string>("HorariosAdicionais")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Mensagem")
                         .HasMaxLength(512)
@@ -1638,6 +1654,9 @@ namespace MoveMind.DAO.Migrations
 
                     b.Property<int>("ModuloDestino")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("ProximoEnvioEmUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("Recorrencia")
                         .ValueGeneratedOnAdd()
@@ -1660,9 +1679,20 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
+                    b.Property<Guid>("VersaoAgenda")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("ProximoEnvioEmUtc")
+                        .HasFilter("[ProximoEnvioEmUtc] IS NOT NULL");
+
                     b.HasIndex("UsuarioId", "Ativo");
+
+                    b.HasIndex("UsuarioId", "ChaveCadastro")
+                        .IsUnique()
+                        .HasFilter("[ChaveCadastro] IS NOT NULL");
 
                     b.ToTable("Lembrete", null, t =>
                         {

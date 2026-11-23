@@ -12,6 +12,12 @@ namespace MoveMind.DAO.Entities.Saude
         public string Titulo { get; set; } = string.Empty;
         public string? Mensagem { get; set; }
         public TimeSpan Horario { get; set; }
+        public string HorariosAdicionais { get; set; } = string.Empty;
+        public DateOnly? DataUnica { get; set; }
+        public DateTime? ProximoEnvioEmUtc { get; set; }
+        public DateTime? ExcluidoEmUtc { get; set; }
+        public Guid VersaoAgenda { get; set; }
+        public Guid? ChaveCadastro { get; set; }
         public string DiasSemana { get; set; } = string.Empty;
         public string? ReferenciaTipo { get; set; }
         public string? ReferenciaId { get; set; }
