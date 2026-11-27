@@ -51,8 +51,10 @@ repositório privado [movemind-tbca](https://github.com/lucasbrasantos/movemind-
 - Água mantém `Data` e o padrão hoje em Brasília. O intervalo inclusivo exige
   `Inicio` e `Fim`, início <= fim, e rejeita combinação com `Data`.
 - Sono: GET/POST `/api/v1/me/registros/sono`, PUT/DELETE `/{id}` e
-  GET `/resumo?inicio=&fim=`. Listagem filtra pela data de início; duração vem
-  do servidor. Edição desconsidera o próprio ID na proteção de sobreposição.
+  GET `/resumo?inicio=&fim=`. Listagem e resumo usam a data de início por padrão.
+  Com `porFimSono=true`, ambos usam a data de término em Brasília. O resumo
+  atribui toda a duração do registro e o progresso da meta à data selecionada.
+  Edição desconsidera o próprio ID na proteção de sobreposição.
 - Endpoints autenticados isolam usuário; ID ausente/de outra conta retorna 404.
   Paginação/ordenação existentes têm desempate por ID. Edição de Água sem data
   preserva a anterior e sem origem preserva a origem. Observações usam o

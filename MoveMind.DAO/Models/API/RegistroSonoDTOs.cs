@@ -6,6 +6,7 @@ namespace MoveMind.DAO.Models.API
     {
         public DateOnly? Inicio { get; set; }
         public DateOnly? Fim { get; set; }
+        public bool PorFimSono { get; set; }
         public int? QualidadeSono { get; set; }
         public OrigemRegistro? OrigemRegistro { get; set; }
     }

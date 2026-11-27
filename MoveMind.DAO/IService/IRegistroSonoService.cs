@@ -9,6 +9,6 @@ namespace MoveMind.DAO.IService
         Task<ServiceResult<RegistroSonoResponseDTO>> CriarAsync(int usuarioId, RegistroSonoRequestDTO request, CancellationToken cancellationToken = default);
         Task<ServiceResult<RegistroSonoResponseDTO>> AtualizarAsync(int usuarioId, int id, RegistroSonoRequestDTO request, CancellationToken cancellationToken = default);
         Task<ServiceResult> ExcluirAsync(int usuarioId, int id, CancellationToken cancellationToken = default);
-        Task<ServiceResult<RegistroSonoResumoResponseDTO>> ObterResumoAsync(int usuarioId, DateOnly? inicio, DateOnly? fim, CancellationToken cancellationToken = default);
+        Task<ServiceResult<RegistroSonoResumoResponseDTO>> ObterResumoAsync(int usuarioId, DateOnly? inicio, DateOnly? fim, bool porFimSono = false, CancellationToken cancellationToken = default);
     }
 }

@@ -73,7 +73,11 @@ namespace MoveMind.API.Areas.API.V1.Me
         }
 
         [HttpGet("resumo")]
-        public async Task<IActionResult> ObterResumo([FromQuery] DateOnly? inicio, [FromQuery] DateOnly? fim, CancellationToken cancellationToken)
+        public async Task<IActionResult> ObterResumo(
+            [FromQuery] DateOnly? inicio,
+            [FromQuery] DateOnly? fim,
+            [FromQuery] bool? porFimSono,
+            CancellationToken cancellationToken)
         {
             var usuarioId = this.GetUsuarioId();
             if (!usuarioId.HasValue)
@@ -81,7 +85,7 @@ namespace MoveMind.API.Areas.API.V1.Me
                 return this.CreateResponse(ServiceResult<RegistroSonoResumoResponseDTO>.Unauthorized("Sessao invalida."));
             }
 
-            var response = await _registroSonoService.ObterResumoAsync(usuarioId.Value, inicio, fim, cancellationToken);
+            var response = await _registroSonoService.ObterResumoAsync(usuarioId.Value, inicio, fim, porFimSono.GetValueOrDefault(), cancellationToken);
             return this.CreateResponse(response);
         }
     }

@@ -182,4 +182,44 @@ public class RegistrosTests
         foreach (var request in invalidos) Assert.False((await service.CriarAsync(1, request)).Success);
         Assert.Empty(context.RegistrosSono);
     }
+
+    [Theory]
+    [InlineData(PeriodicidadeMeta.Diaria, 510)]
+    [InlineData(PeriodicidadeMeta.Semanal, 570)]
+    public async Task SonoPorFimSomaNoDiaDoDespertarEUsaOMesmoCriterioNaMeta(
+        PeriodicidadeMeta periodicidade, int realizado)
+    {
+        await using var context = await Context();
+        var service = new RegistroSonoService(context);
+        var despertar = MetaPeriodo.Semana(Ontem.AddDays(-7)).Inicio;
+        var meiaNoite = despertar.ToDateTime(TimeOnly.MinValue);
+        context.MetasHabito.Add(new MetaHabito
+        {
+            UsuarioId = 1, TipoHabito = TipoHabito.Sono, Unidade = "horas",
+            ValorAlvo = periodicidade == PeriodicidadeMeta.Semanal ? 56 : 8,
+            Periodicidade = periodicidade, DataInicioVigencia = MetaPeriodo.ParaUtc(despertar)
+        });
+        await context.SaveChangesAsync();
+
+        var noite = (await service.CriarAsync(1, new()
+        { InicioSono = meiaNoite.AddMinutes(-30), FimSono = meiaNoite.AddMinutes(450) })).Data!;
+        var cochilo = (await service.CriarAsync(1, new()
+        { InicioSono = meiaNoite.AddHours(13), FimSono = meiaNoite.AddMinutes(810) })).Data!;
+        await service.CriarAsync(1, new()
+        { InicioSono = meiaNoite.AddHours(23), FimSono = meiaNoite.AddDays(1) });
+        await service.CriarAsync(2, new()
+        { InicioSono = meiaNoite.AddHours(10), FimSono = meiaNoite.AddHours(11) });
+
+        var resumo = (await service.ObterResumoAsync(1, despertar, despertar, porFimSono: true)).Data!;
+        Assert.Equal(510, resumo.TotalMinutos);
+        Assert.Equal(510m, resumo.MediaMinutos);
+        Assert.Equal(2, resumo.QuantidadeRegistros);
+        Assert.Equal((decimal)realizado, Assert.Single(resumo.PeriodosMeta).Realizado);
+
+        var lista = (await service.ListarAsync(1, new()
+        { Inicio = despertar, Fim = despertar, PorFimSono = true, OrdenarPor = "fimSono" })).Data!;
+        Assert.Equal(new[] { cochilo.Id, noite.Id }, lista.Itens.Select(item => item.Id));
+        Assert.Equal(90, (await service.ObterResumoAsync(1, despertar, despertar)).Data!.TotalMinutos);
+        Assert.Equal(480, (await service.ObterResumoAsync(1, despertar.AddDays(-1), despertar.AddDays(-1))).Data!.TotalMinutos);
+    }
 }
