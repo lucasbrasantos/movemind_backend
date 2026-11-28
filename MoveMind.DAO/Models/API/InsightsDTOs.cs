@@ -9,6 +9,11 @@ public sealed record InsightsMetricaDTO(
 public sealed record InsightsResumoDTO(
     InsightsPeriodoDTO Periodo, InsightsMetricaDTO Agua, InsightsMetricaDTO Sono, InsightsMetricaDTO Alimentacao);
 
+public sealed record InsightsSugestaoDTO(InsightsMetricaDTO Metrica, string Titulo, string Texto, string? Destaque = null);
+
+public sealed record InsightsRecomendacoesDTO(
+    InsightsPeriodoDTO Periodo, InsightsSugestaoDTO Agua, InsightsSugestaoDTO Sono, InsightsSugestaoDTO Alimentacao);
+
 public sealed record InsightsMetaDiariaDTO(decimal Alvo, bool PadraoAplicado);
 
 public sealed record InsightsAguaDiaDTO(

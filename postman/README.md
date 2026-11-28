@@ -1,5 +1,7 @@
 # Testar a API MoveMind no Postman
 
+Para disparar o aviso de teste do Android pelo Postman ou Swagger, siga o [guia de push](../docs/PUSH.md).
+
 Home V2 (23/10/2026): **Metas → Alimentação** acrescenta consulta, snapshot completo
 e remoção dos quatro alvos. Execute GET antes do PUT para capturar
 `alimentacaoMetasVersao`; ajuste valores/data manualmente e não repita PUT após

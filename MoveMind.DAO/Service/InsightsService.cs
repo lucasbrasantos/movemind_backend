@@ -13,6 +13,8 @@ namespace MoveMind.DAO.Service;
 public sealed class InsightsService(ApplicationDbContext context, TimeProvider clock) : IInsightsService
 {
     private const string Energia = "ENERGIA_KCAL";
+    private const string Proteinas = "PROTEINAS_G";
+    private const int MinimoDiasParaSugestao = 3;
 
     public Task<ServiceResult<InsightsResumoDTO>> ObterResumoAsync(
         int usuarioId, string? periodo, CancellationToken cancellationToken) =>
@@ -24,6 +26,152 @@ public sealed class InsightsService(ApplicationDbContext context, TimeProvider c
                 incluirDetalhes: false, cancellationToken);
             return new InsightsResumoDTO(janela, agua.Resumo, sono.Resumo, alimentacao.Resumo);
         }, cancellationToken);
+
+    public Task<ServiceResult<InsightsRecomendacoesDTO>> ObterRecomendacoesAsync(
+        int usuarioId, CancellationToken cancellationToken) =>
+        ConsultarAsync(usuarioId, "7d", async janela =>
+        {
+            var agua = await ConsultarAguaAsync(usuarioId, janela, cancellationToken);
+            var sono = await ConsultarSonoAsync(usuarioId, janela, cancellationToken);
+            var hoje = janela.DataReferencia;
+            var hojeUtc = MetaPeriodo.ParaUtc(hoje);
+            var metasHabitos = await context.MetasHabito.AsNoTracking()
+                .Where(m => m.UsuarioId == usuarioId && m.DataInicioVigencia <= hojeUtc)
+                .ToArrayAsync(cancellationToken);
+            var refeicoes = await CarregarRefeicoesAsync(usuarioId, janela, cancellationToken);
+            var metasAlimentacao = await CarregarMetasAlimentacaoAsync(usuarioId, janela.Inicio, hoje, cancellationToken);
+            var energia = ResumirAlimentacao(janela, Energia, "kcal", refeicoes, [], incluirFontes: false);
+            var proteina = ResumirAlimentacao(janela, Proteinas, "g", refeicoes, metasAlimentacao, incluirFontes: false);
+
+            return new InsightsRecomendacoesDTO(janela,
+                RecomendarAgua(agua, MetaDiaria(metasHabitos.Where(m => m.TipoHabito == TipoHabito.Agua), hoje, 0)),
+                RecomendarSono(sono, MetaDiaria(metasHabitos.Where(m => m.TipoHabito == TipoHabito.Sono), hoje, 0)),
+                RecomendarAlimentacao(energia, proteina, MetaAlimentacaoService.Aplicavel(metasAlimentacao, hoje)?.ProteinasG));
+        }, cancellationToken);
+
+    private static InsightsSugestaoDTO RecomendarAgua(InsightsAguaDTO agua, InsightsMetaDiariaDTO? meta)
+    {
+        var resumo = agua.Resumo;
+        if (resumo.DiasComRegistros < MinimoDiasParaSugestao)
+            return new(resumo, "Anote o próximo copo de água",
+                "Registre a quantidade quando beber. Três dias registrados ajudam a comparar seu consumo com a meta.");
+        if (meta is { PadraoAplicado: true })
+            return new(resumo, "Defina sua meta de água",
+                "Em Perfil → Metas, escolha o volume que quer acompanhar por dia.");
+        if (meta is null)
+            return new(resumo, "Separe uma pausa para beber água",
+                "Deixe uma garrafa à vista no intervalo da tarde. Confira o total na sua meta semanal.");
+
+        var dias = agua.Dias.Where(d => d.VolumeMl.HasValue && d.MetaDiaria == meta).ToArray();
+        if (dias.Length < MinimoDiasParaSugestao)
+            return new(resumo, "Registre a água com a meta atual",
+                "Anote quanto beber nos próximos dias para comparar com sua meta diária.");
+
+        var abaixo = dias.Where(d => d.VolumeMl < meta.Alvo).ToArray();
+        var alcance = $"{dias.Length - abaixo.Length} de {dias.Length} dias na meta";
+        if (abaixo.Length == 0)
+            return new(resumo, "Mantenha suas pausas para água",
+                "Repita os momentos em que já costuma beber e registre os volumes.", alcance);
+
+        var falta = abaixo.Average(d => meta.Alvo - d.VolumeMl!.Value);
+        var passo = (int)Math.Min(500, Math.Floor(falta / 50) * 50);
+        if (passo == 0)
+            return new(resumo, "Mantenha suas pausas para água",
+                "Nos dias abaixo da meta, faltaram menos de 50 mL em média.", alcance);
+        if (passo > 250)
+        {
+            var primeiraPausa = passo / 2;
+            return new(resumo, $"Acrescente {passo} mL ao longo do dia",
+                $"Nos dias abaixo da meta, experimente {primeiraPausa} mL depois do café da manhã e {passo - primeiraPausa} mL na pausa da tarde.", alcance);
+        }
+
+        return new(resumo, $"Acrescente {passo} mL em uma pausa",
+            "Experimente na pausa da tarde, nos dias em que seu consumo estiver abaixo da meta.", alcance);
+    }
+
+    private static InsightsSugestaoDTO RecomendarSono(InsightsSonoDTO sono, InsightsMetaDiariaDTO? meta)
+    {
+        var resumo = sono.Resumo;
+        if (resumo.DiasComRegistros < MinimoDiasParaSugestao)
+            return new(resumo, "Registre seu próximo sono ao acordar",
+                "Anote quando dormiu e quando acordou. Repita em três dias para comparar sua rotina.");
+        if (meta is null or { PadraoAplicado: true })
+            return new(resumo, "Escolha sua meta de duração",
+                "Em Perfil → Metas, defina quanto tempo de sono quer acompanhar por dia.");
+
+        var dias = sono.Dias.Where(d => d.DuracaoMinutos.HasValue && d.MetaDiaria == meta).ToArray();
+        if (dias.Length < MinimoDiasParaSugestao)
+            return new(resumo, "Registre o sono com a meta atual",
+                "Anote os horários das próximas noites para comparar com a duração que escolheu.");
+
+        var abaixo = dias.Where(d => d.DuracaoMinutos < meta.Alvo).ToArray();
+        var alcance = $"{dias.Length - abaixo.Length} de {dias.Length} dias na meta";
+        if (abaixo.Length == 0)
+            return new(resumo, "Mantenha seu horário de descanso",
+                "Tente repetir os horários das noites em que atingiu sua meta.", alcance);
+
+        var falta = abaixo.Average(d => meta.Alvo - d.DuracaoMinutos!.Value);
+        var passo = (int)Math.Min(30, Math.Floor(falta / 5) * 5);
+        if (passo == 0)
+            return new(resumo, "Mantenha seu horário de descanso",
+                "Nos dias abaixo da meta, faltaram menos de 5 min em média.", alcance);
+        var horario = HorarioHabitualDeSono(abaixo);
+        if (horario.HasValue)
+            return new(resumo, $"Tente deitar {passo} min mais cedo",
+                $"Nos dias abaixo da meta, você costumou deitar perto de {horario:HH\\:mm}. Experimente {horario.Value.AddMinutes(-passo):HH\\:mm}.", alcance);
+
+        return new(resumo, $"Tente deitar {passo} min mais cedo",
+            "Comece na próxima noite em que puder manter o horário habitual de acordar.", alcance);
+    }
+
+    private static TimeOnly? HorarioHabitualDeSono(InsightsSonoDiaDTO[] dias)
+    {
+        if (dias.Length < MinimoDiasParaSugestao) return null;
+
+        var inicios = dias.Select(d => d.Sessoes.MaxBy(s => s.DuracaoMinutos)!.InicioSono)
+            .Select(h => h.Hour * 60 + h.Minute).ToArray();
+        // Alinha os horários em torno do registro mais recente para comparar
+        // 23h50 com 00h10 como 20 minutos, inclusive na virada do dia.
+        const int minutosDoDia = 24 * 60;
+        var referencia = inicios[^1];
+        var desvios = inicios.Select(h => (h - referencia + 3 * minutosDoDia / 2) % minutosDoDia - minutosDoDia / 2)
+            .Order().ToArray();
+        if (desvios[^1] - desvios[0] > 90) return null;
+
+        return TimeOnly.MinValue.AddMinutes(referencia + desvios[desvios.Length / 2]);
+    }
+
+    private static InsightsSugestaoDTO RecomendarAlimentacao(
+        InsightsAlimentacaoDTO energia, InsightsAlimentacaoDTO proteina, decimal? meta)
+    {
+        var resumo = energia.Resumo;
+        if (resumo.DiasComRegistros < MinimoDiasParaSugestao)
+            return new(resumo, "Registre os alimentos da próxima refeição",
+                "Inclua o prato, os acompanhamentos e as porções que consumiu.");
+        if (meta is null)
+            return new(resumo, "Defina uma meta de proteína",
+                "Se quiser acompanhar proteína, escolha uma meta em Perfil → Metas de alimentação.");
+
+        var dias = proteina.Dias.Where(d =>
+            d.MetaDiaria == meta && d.Valor.HasValue && !d.Parcial && d.QuantidadeRefeicoes >= 2).ToArray();
+        if (dias.Length < MinimoDiasParaSugestao)
+            return new(resumo, "Confira a proteína da próxima refeição",
+                "Registre a porção de cada alimento e preencha a proteína quando souber o valor.");
+
+        var abaixo = dias.Where(d => d.Valor < meta).ToArray();
+        var alcance = $"{dias.Length - abaixo.Length} de {dias.Length} dias na meta de proteína";
+        if (abaixo.Length == 0)
+            return new(resumo, "Mantenha as fontes de proteína que já usa",
+                "Confira no gráfico quais alimentos mais contribuíram para sua meta.", alcance);
+
+        var falta = abaixo.Average(d => meta.Value - d.Valor!.Value);
+        var passo = (int)Math.Min(15, Math.Floor(falta));
+        return passo < 1
+            ? new(resumo, "Mantenha suas porções de proteína",
+                "Nos dias abaixo da meta, faltou menos de 1 g de proteína em média.", alcance)
+            : new(resumo, $"Inclua cerca de {passo} g a mais de proteína",
+                "Se ainda estiver abaixo da sua meta de hoje, escolha na próxima refeição uma fonte de proteína que já usa.", alcance);
+    }
 
     public Task<ServiceResult<InsightsAguaDTO>> ObterAguaAsync(
         int usuarioId, string? periodo, CancellationToken cancellationToken) =>
@@ -121,15 +269,26 @@ public sealed class InsightsService(ApplicationDbContext context, TimeProvider c
         int usuarioId, InsightsPeriodoDTO periodo, string codigo, string unidade, bool incluirDetalhes,
         CancellationToken cancellationToken)
     {
+        var refeicoes = await CarregarRefeicoesAsync(usuarioId, periodo, cancellationToken);
+        var metas = incluirDetalhes
+            ? await CarregarMetasAlimentacaoAsync(usuarioId, periodo.Inicio, periodo.Fim, cancellationToken)
+            : [];
+        return ResumirAlimentacao(periodo, codigo, unidade, refeicoes, metas, incluirDetalhes);
+    }
+
+    private sealed record RefeicaoInsights(DateTime DataHoraRegistro, List<RegistroRefeicaoItem> Itens);
+
+    private async Task<RefeicaoInsights[]> CarregarRefeicoesAsync(
+        int usuarioId, InsightsPeriodoDTO periodo, CancellationToken cancellationToken)
+    {
         var inicio = periodo.Inicio.ToDateTime(TimeOnly.MinValue);
         var fim = periodo.Fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var refeicoes = await context.RegistrosRefeicao.AsNoTracking()
+        return await context.RegistrosRefeicao.AsNoTracking()
             .Where(r => r.UsuarioId == usuarioId && r.ExcluidoEmUtc == null &&
                 r.DataHoraRegistro >= inicio && r.DataHoraRegistro < fim)
-            .Select(r => new
-            {
-                r.Id, r.DataHoraRegistro,
-                Itens = r.Itens.Select(i => new RegistroRefeicaoItem
+            .Select(r => new RefeicaoInsights(
+                r.DataHoraRegistro,
+                r.Itens.Select(i => new RegistroRefeicaoItem
                 {
                     Id = i.Id, AlimentoId = i.AlimentoId, Descricao = i.Descricao, FonteDados = i.FonteDados,
                     Calorias = i.Calorias, Carboidratos = i.Carboidratos, Proteinas = i.Proteinas, Gorduras = i.Gorduras,
@@ -139,13 +298,20 @@ public sealed class InsightsService(ApplicationDbContext context, TimeProvider c
                         Id = n.Id, Codigo = n.Codigo == "" ? n.Nutriente!.Codigo : n.Codigo,
                         Unidade = n.Unidade, FonteDados = n.FonteDados, Quantidade = n.Quantidade, PossuiTrace = n.PossuiTrace
                     }).ToList()
-                }).ToList()
-            }).ToArrayAsync(cancellationToken);
-        var metas = incluirDetalhes
-            ? await context.MetasAlimentacao.AsNoTracking()
-                .Where(m => m.UsuarioId == usuarioId && m.Inicio <= periodo.Fim && (m.Fim == null || m.Fim >= periodo.Inicio))
-                .ToArrayAsync(cancellationToken)
-            : [];
+                }).ToList()))
+            .ToArrayAsync(cancellationToken);
+    }
+
+    private Task<MetaAlimentacao[]> CarregarMetasAlimentacaoAsync(
+        int usuarioId, DateOnly inicio, DateOnly fim, CancellationToken cancellationToken) =>
+        context.MetasAlimentacao.AsNoTracking()
+            .Where(m => m.UsuarioId == usuarioId && m.Inicio <= fim && (m.Fim == null || m.Fim >= inicio))
+            .ToArrayAsync(cancellationToken);
+
+    private static InsightsAlimentacaoDTO ResumirAlimentacao(
+        InsightsPeriodoDTO periodo, string codigo, string unidade, RefeicaoInsights[] refeicoes,
+        MetaAlimentacao[] metas, bool incluirFontes)
+    {
         var porDia = refeicoes.ToLookup(r => DateOnly.FromDateTime(r.DataHoraRegistro));
         var dias = Datas(periodo).Select(data =>
         {
@@ -163,7 +329,7 @@ public sealed class InsightsService(ApplicationDbContext context, TimeProvider c
             Parcial = dias.Any(d => d.Parcial),
             PossuiEstimativas = dias.Any(d => d.PossuiEstimativas)
         };
-        var fontes = incluirDetalhes ? PrincipaisFontes(refeicoes.SelectMany(r => r.Itens), codigo, unidade) : [];
+        var fontes = incluirFontes ? PrincipaisFontes(refeicoes.SelectMany(r => r.Itens), codigo, unidade) : [];
         return new(periodo, codigo, media, dias, fontes);
     }
 
@@ -186,7 +352,7 @@ public sealed class InsightsService(ApplicationDbContext context, TimeProvider c
     private static decimal? AlvoNutricional(MetaAlimentacao? meta, string codigo) => codigo switch
     {
         Energia => meta?.CaloriasKcal,
-        "PROTEINAS_G" => meta?.ProteinasG,
+        Proteinas => meta?.ProteinasG,
         "CARBOIDRATO_DISPONIVEL_G" => meta?.CarboidratosDisponiveisG,
         "GORDURAS_G" => meta?.GordurasG,
         _ => null

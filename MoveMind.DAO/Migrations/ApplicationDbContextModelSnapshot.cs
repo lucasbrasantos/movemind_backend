@@ -303,6 +303,9 @@ namespace MoveMind.DAO.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
 
+                    b.Property<bool>("LembretesPausados")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NomeCompleto")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1567,6 +1570,43 @@ namespace MoveMind.DAO.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InstalacaoPush", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("AtualizadaEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Fid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Versao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fid")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "Ativa", "AtualizadaEmUtc");
+
+                    b.ToTable("InstalacaoPush", (string)null);
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
                 {
                     b.Property<int>("Id")
@@ -1580,20 +1620,36 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<Guid?>("ChaveCadastro")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(0)
                         .HasColumnType("datetime2(0)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<DateOnly?>("DataUnica")
+                        .HasColumnType("date");
+
                     b.Property<string>("DiasSemana")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTime?>("ExcluidoEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<TimeSpan>("Horario")
                         .HasPrecision(0)
                         .HasColumnType("time(0)");
+
+                    b.Property<string>("HorariosAdicionais")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MedicamentoId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Mensagem")
                         .HasMaxLength(512)
@@ -1601,6 +1657,9 @@ namespace MoveMind.DAO.Migrations
 
                     b.Property<int>("ModuloDestino")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("ProximoEnvioEmUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("Recorrencia")
                         .ValueGeneratedOnAdd()
@@ -1623,9 +1682,24 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
+                    b.Property<Guid>("VersaoAgenda")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("MedicamentoId")
+                        .IsUnique()
+                        .HasFilter("[MedicamentoId] IS NOT NULL");
+
+                    b.HasIndex("ProximoEnvioEmUtc")
+                        .HasFilter("[ProximoEnvioEmUtc] IS NOT NULL");
+
                     b.HasIndex("UsuarioId", "Ativo");
+
+                    b.HasIndex("UsuarioId", "ChaveCadastro")
+                        .IsUnique()
+                        .HasFilter("[ChaveCadastro] IS NOT NULL");
 
                     b.ToTable("Lembrete", null, t =>
                         {
@@ -1711,6 +1785,9 @@ namespace MoveMind.DAO.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("CriadoEmUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Dose")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1733,6 +1810,9 @@ namespace MoveMind.DAO.Migrations
                     b.Property<string>("Observacoes")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("RotinaJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("int");
@@ -1864,6 +1944,10 @@ namespace MoveMind.DAO.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ArquivadaEm")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
                     b.Property<int>("Canal")
                         .HasColumnType("int");
 
@@ -1888,6 +1972,11 @@ namespace MoveMind.DAO.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<string>("TipoPush")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1901,6 +1990,8 @@ namespace MoveMind.DAO.Migrations
                     b.HasIndex("LembreteId");
 
                     b.HasIndex("UsuarioId", "DataHoraEnvio");
+
+                    b.HasIndex("UsuarioId", "Canal", "ArquivadaEm", "Id");
 
                     b.ToTable("Notificacao", null, t =>
                         {
@@ -2379,13 +2470,31 @@ namespace MoveMind.DAO.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("MoveMind.DAO.Entities.Saude.InstalacaoPush", b =>
+                {
+                    b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("MoveMind.DAO.Entities.Saude.Lembrete", b =>
                 {
+                    b.HasOne("MoveMind.DAO.Entities.Saude.Medicamento", "Medicamento")
+                        .WithOne()
+                        .HasForeignKey("MoveMind.DAO.Entities.Saude.Lembrete", "MedicamentoId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MoveMind.DAO.Entities.Identity.Usuario", "Usuario")
                         .WithMany("Lembretes")
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Medicamento");
 
                     b.Navigation("Usuario");
                 });

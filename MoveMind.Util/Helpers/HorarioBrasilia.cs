@@ -9,6 +9,9 @@ namespace MoveMind.Util.Helpers
             return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZone);
         }
 
+        public static DateTime ParaUtc(DateOnly data, TimeOnly horario) =>
+            TimeZoneInfo.ConvertTimeToUtc(data.ToDateTime(horario), TimeZone);
+
         public static DateTime Normalizar(DateTime value)
         {
             return value.Kind switch

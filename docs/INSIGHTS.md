@@ -8,6 +8,13 @@ As rotas são autenticadas com JWT e consultam somente os dados do usuário da s
 | `/api/v1/me/insights/agua` | Volume diário, cobertura, metas diárias e acumulados das semanas com meta semanal. |
 | `/api/v1/me/insights/sono` | Minutos por dia, intervalos de início e fim, avaliações e cobertura. |
 | `/api/v1/me/insights/alimentacao` | Série diária de um nutriente, alvo por dia, cobertura, qualidade dos dados e principais alimentos. |
+| `/api/v1/me/insights/recomendacoes` | Resumo e sugestão por hábito para os últimos sete dias completos em Brasília. |
+
+As recomendações reutilizam as consultas dos três hábitos e entregam `periodo`, `agua`, `sono` e `alimentacao`. Cada hábito traz `metrica`, `titulo`, `texto` e um `destaque` opcional com o dado que sustenta a sugestão.
+
+- **Água.** Com pelo menos três dias registrados e comparáveis à meta diária atual, calcula a diferença média nos dias abaixo da meta e sugere um primeiro ajuste de até 500 mL, em uma ou duas pausas. A referência padrão fica fora desse cálculo. Meta semanal sugere acompanhar o total da semana.
+- **Sono.** Aplica o mesmo critério de comparação com a meta diária atual e sugere antecipar em até 30 minutos. Quando há três horários próximos entre os dias abaixo da meta, usa o início da sessão mais longa de cada dia para sugerir um horário de referência. A comparação de duração usa o total diário registrado.
+- **Alimentação.** O resumo continua em kcal, e a sugestão usa o alvo atual de proteínas. O ajuste depende de pelo menos três dias comparáveis, com duas ou mais refeições e valor de proteína conhecido para todos os itens registrados. Nesses dias, calcula a diferença média abaixo da meta e sugere um primeiro ajuste de até 15 g na alimentação registrada. Esse critério indica cobertura dos registros, sem pressupor que todas as refeições reais foram anotadas.
 
 ## Parâmetros e datas
 

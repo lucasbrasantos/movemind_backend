@@ -54,6 +54,12 @@ namespace MoveMind.API
             builder.Services.Configure<FirebaseAdminOptions>(config.GetSection("FirebaseAdmin"));
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<IVerificadorIdentidadeGoogle, FirebaseGoogleVerifier>();
+            builder.Services.AddSingleton<IEnvioPush, FirebasePushSender>();
+            builder.Services.AddScoped<PushService>();
+            builder.Services.AddScoped<LembreteService>();
+            builder.Services.AddScoped<MedicamentoService>();
+            builder.Services.AddScoped<LembreteDisparador>();
+            builder.Services.AddHostedService<LembreteWorker>();
             builder.Services.AddScoped<IEmailAutenticacao, SmtpEmailAutenticacao>();
             builder.Services.AddScoped<SessionTokenValidator>();
             builder.Services.AddRateLimiter(AuthRateLimiting.Configure);

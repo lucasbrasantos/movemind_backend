@@ -12,6 +12,8 @@ namespace MoveMind.DAO.Entities.Saude
         public TimeSpan? HorarioPadrao { get; set; }
         public bool Ativo { get; set; } = true;
         public string? Observacoes { get; set; }
+        public string? RotinaJson { get; set; }
+        public DateTime? CriadoEmUtc { get; set; }
 
         public Usuario Usuario { get; set; } = null!;
     }
